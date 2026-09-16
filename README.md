@@ -1,29 +1,83 @@
-# WasteSacState Simple Website
+# Waste Collection Survey and Dashboard
 
-This is a basic front-end prototype for the WasteSacState group project.
+## Project Overview
 
-## What it does
+This project is designed to help Sacramento State collect and analyze waste collection data.
 
-- Looks up a bin by Bin ID
-- Displays fixed bin information
-- Lets a driver enter changing service information
-- Stores submitted records temporarily in the browser session
-- Updates a small demo dashboard
-- Supports a QR-style URL such as `index.html?bin=BIN003`
+The system will allow waste collection staff to scan a QR code on a bin, view information about that bin, record service data, and submit the information to a central database.
 
-## Run it
+Managers will then be able to view dashboard information about collection activity, fullness, contamination, overflow, and service issues.
 
-Open `index.html` in a browser.
+## System Architecture
 
-For the demo, try these Bin IDs:
+The project uses two main sets of data.
 
-- BIN001
-- BIN002
-- BIN003
-- BIN004
+### Bin Inventory
 
-## Important
+Stores information that normally does not change.
 
-This version does **not** connect to Smartsheet yet. The bin data is stored in `app.js`, and submitted service records disappear when the page is refreshed.
+- Bin ID
+- Building
+- Location
+- Waste stream
+- Container type
+- Container size
 
-The next step would be connecting the frontend to a backend that reads/writes the two Smartsheets.
+### Service Records
+
+Stores information collected during each pickup.
+
+- Bin ID
+- Driver
+- Date and time
+- Fullness
+- Contamination
+- Contamination type
+- Overflow
+- Service completed
+- Damaged bin
+- Photo
+- Comments
+
+## Planned Workflow
+
+QR Code
+↓
+Bin ID
+↓
+Look up Bin Inventory
+↓
+Display Bin Information
+↓
+Driver completes service form
+↓
+Save Service Record
+↓
+Update Dashboard
+
+## Main Features
+
+- QR code bin identification
+- Mobile-friendly service form
+- Bin inventory database
+- Service record database
+- Photo uploads
+- Fullness tracking
+- Contamination tracking
+- Overflow tracking
+- Service status tracking
+- Waste collection dashboard
+
+## Dashboard Metrics
+
+Planned dashboard metrics include:
+
+- Total pickups
+- Average fullness
+- Pickups by building
+- Pickups by waste stream
+- Contamination rate
+- Overflow rate
+- Missed or incomplete services
+- Bins frequently collected below 50%
+- Bins frequently at 75% or 100%
