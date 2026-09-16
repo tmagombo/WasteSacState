@@ -1,1 +1,5 @@
-
+service_id,bin_id,driver,date,time,fullness,contamination,overflow,service_completed,damaged,comments
+1,BIN001,Driver 1,2026-09-16,09:15,25,No,No,Yes,No,
+2,BIN002,Driver 1,2026-09-16,09:20,75,No,No,Yes,No,
+3,BIN003,Driver 2,2026-09-16,10:05,100,Yes,Yes,Yes,No,Food contamination
+4,BIN004,Driver 2,2026-09-16,10:20,50,No,No,Yes,Yes,Wheel damaged
