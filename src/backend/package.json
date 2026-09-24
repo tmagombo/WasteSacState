@@ -14,5 +14,7 @@
   "author": "",
   "license": "ISC",
   "type": "commonjs",
-  "devDependencies": {}
+  "devDependencies": {
+    "eslint": "^10.11.0"
+  }
 }
