@@ -36,6 +36,27 @@ body {
   font-weight: bold;
 }
 
+.topnav {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.topnav a {
+  color: white;
+  background: rgba(255,255,255,0.06);
+  padding: 8px 12px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-weight: 600;
+  transition: background 120ms ease, transform 120ms ease;
+}
+
+.topnav a:hover {
+  background: rgba(255,255,255,0.12);
+  transform: translateY(-1px);
+}
+
 .container {
   width: min(920px, 92%);
   margin: 28px auto;
