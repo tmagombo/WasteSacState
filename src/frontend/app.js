@@ -1,36 +1,51 @@
-const bins = [
-  {
-    id: "BIN001",
-    building: "Library",
-    location: "1st Floor East",
-    wasteStream: "Recycling",
-    container: "32 Gallon Indoor Bin"
-  },
-  {
-    id: "BIN002",
-    building: "Library",
-    location: "1st Floor East",
-    wasteStream: "Trash",
-    container: "32 Gallon Indoor Bin"
-  },
-  {
-    id: "BIN003",
-    building: "University Union",
-    location: "Food Court",
-    wasteStream: "Compost",
-    container: "64 Gallon Rolling Bin"
-  },
-  {
-    id: "BIN004",
-    building: "Riverside Hall",
-    location: "Main Entrance",
-    wasteStream: "Trash",
-    container: "64 Gallon Outdoor Bin"
-  }
-];
+let bins = [];
+
+fetch("/data/bin-inventory.csv")
+    .then(response => response.text())
+    .then(csvText => {
+        const result = Papa.parse(csvText, {
+            header: true,
+            dynamicTyping: true,
+            skipEmptyLines: true
+        });
+
+        bins = result.data.map(row => ({
+            id: row["Bin ID"],
+            account: row["Account #"],
+            building: row["Building / Service Location"],
+            location: row["Exact Bin Location"],
+            wasteStream: row["Waste Stream"],
+            container: row["Container Size"],
+            pickupFrequency: row["Current Pickup Frequency / Week"],
+            serviceDays: row["Current Service Days"],
+            active: row["Active"]
+        }));
+
+        console.log("Bins loaded:", bins.length);
+    });
 
 let selectedBin = null;
-const serviceRecords = [];
+let serviceRecords = [];
+
+fetch("/data/sample-service-records.csv")
+    .then(response => response.text())
+    .then(csvText => {
+
+        const result = Papa.parse(csvText, {
+            header: true,
+            dynamicTyping: true,
+            skipEmptyLines: true
+        });
+
+        serviceRecords = result.data;
+
+        console.log(serviceRecords);
+
+        updateDashboard();
+    })
+    .catch(error => {
+        console.error("Error loading CSV:", error);
+    });
 
 const input = document.getElementById("binIdInput");
 const lookupBtn = document.getElementById("lookupBtn");
@@ -49,7 +64,7 @@ function loadBin(binId) {
 
   document.getElementById("binId").textContent = selectedBin.id;
   document.getElementById("building").textContent = selectedBin.building;
-  document.getElementById("location").textContent = selectedBin.location;
+  document.getElementById("location").textContent = selectedBin.location || "Not specified";
   document.getElementById("wasteStream").textContent = selectedBin.wasteStream;
   document.getElementById("container").textContent = selectedBin.container;
 
@@ -91,21 +106,29 @@ document.getElementById("serviceForm").addEventListener("submit", (event) => {
 });
 
 function updateDashboard() {
-  document.getElementById("pickupCount").textContent = serviceRecords.length;
+    document.getElementById("pickupCount").textContent =
+        serviceRecords.length;
 
-  if (serviceRecords.length === 0) {
-    document.getElementById("avgFullness").textContent = "0%";
-    return;
-  }
+    if (serviceRecords.length === 0) {
+        document.getElementById("avgFullness").textContent = "0%";
+        document.getElementById("overflowCount").textContent = "0";
+        document.getElementById("contaminationCount").textContent = "0";
+        return;
+    }
 
-  const avg = serviceRecords.reduce((sum, record) => sum + record.fullness, 0) / serviceRecords.length;
-  document.getElementById("avgFullness").textContent = `${Math.round(avg)}%`;
+    const avg =
+        serviceRecords.reduce((sum, record) => {
+            return sum + Number(record.fullness);
+        }, 0) / serviceRecords.length;
 
-  document.getElementById("overflowCount").textContent =
-    serviceRecords.filter(record => record.overflow === "Yes").length;
+    document.getElementById("avgFullness").textContent =
+        `${Math.round(avg)}%`;
 
-  document.getElementById("contaminationCount").textContent =
-    serviceRecords.filter(record => record.contamination === "Yes").length;
+    document.getElementById("overflowCount").textContent =
+        serviceRecords.filter(record => record.overflow === "Yes").length;
+
+    document.getElementById("contaminationCount").textContent =
+        serviceRecords.filter(record => record.contamination === "Yes").length;
 }
 
 // Supports demo QR-style links such as:
