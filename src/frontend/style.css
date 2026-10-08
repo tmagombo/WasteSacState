@@ -170,6 +170,21 @@ label {
   color: #66736d;
 }
 
+.member {
+  text-align: center;
+  margin-bottom: 30px;
+}
+.member img {
+  width: 300px;
+  height: 400px;
+  border-radius: 15px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+  margin-bottom: 10px;
+}
+.role {
+  color: gray;
+}
+
 @media (max-width: 700px) {
   .topbar {
     align-items: flex-start;
