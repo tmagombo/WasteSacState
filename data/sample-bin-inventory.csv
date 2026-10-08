@@ -1,5 +1,0 @@
-bin_id,building,location,waste_stream,container_type,container_size
-BIN001,Library,1st Floor East,Recycling,Indoor Bin,32 Gallon
-BIN002,Library,1st Floor East,Trash,Indoor Bin,32 Gallon
-BIN003,University Union,Food Court,Compost,Rolling Bin,64 Gallon
-BIN004,Riverside Hall,Main Entrance,Trash,Outdoor Bin,64 Gallon

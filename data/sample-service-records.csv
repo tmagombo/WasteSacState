@@ -3,3 +3,5 @@ service_id,bin_id,driver,date,time,fullness,contamination,overflow,service_compl
 2,BIN002,Driver 1,2026-09-16,09:20,75,No,No,Yes,No,
 3,BIN003,Driver 2,2026-09-16,10:05,100,Yes,Yes,Yes,No,Food contamination
 4,BIN004,Driver 2,2026-09-16,10:20,50,No,No,Yes,Yes,Wheel damaged
+1791428876080,BIN0001,Tristan,2026-10-08,20:07,100,No,Yes,Yes,No,""
+1791429368056,BIN0005,Trent,2026-10-08,20:16,50,No,No,Yes,No,""
