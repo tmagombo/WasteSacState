@@ -1,3 +1,4 @@
+
 let bins = [];
 
 fetch("/data/bin-inventory.csv")
@@ -74,6 +75,38 @@ function loadBin(binId) {
 
 lookupBtn.addEventListener("click", () => loadBin(input.value));
 
+const serviceCompleted = document.getElementById("serviceCompleted");
+const reasonFields = document.getElementById("serviceIncomplete");
+const reasonSelect = document.getElementById("serviceIncompleteReason");
+const noteFields = document.getElementById("serviceIncompleteExplanation");
+const noteInput = document.getElementById("driverExplanation");
+
+function updateServiceFields() {
+    const incomplete = serviceCompleted.value == "No";
+
+    reasonFields.hidden = !incomplete;
+    reasonSelect.disabled = !incomplete;
+    reasonSelect.required = incomplete;
+
+    if (!incomplete) {
+        reasonSelect.value = "";
+    }
+
+    const needsExplanation = incomplete && reasonSelect.value == "other";
+
+    noteFields.hidden = !needsExplanation;
+    noteInput.disabled = !needsExplanation;
+    noteInput.required = needsExplanation;
+
+    if (!needsExplanation) {
+        noteInput.value = "";
+    }
+}
+
+serviceCompleted.addEventListener("change", updateServiceFields);
+reasonSelect.addEventListener("change", updateServiceFields);
+updateServiceFields();
+
 document.getElementById("serviceForm").addEventListener("submit", (event) => {
   event.preventDefault();
 
@@ -92,6 +125,8 @@ document.getElementById("serviceForm").addEventListener("submit", (event) => {
     contamination: document.getElementById("contamination").value,
     overflow: document.getElementById("overflow").value,
     serviceCompleted: document.getElementById("serviceCompleted").value,
+    notServicedReason: serviceCompleted.value === "No" ? reasonSelect.value : "",
+    notServicedExplanation: serviceCompleted.value === "No" && reasonSelect.value == "other" ? noteInput.value.trim() : "",
     damaged: document.getElementById("damaged").value,
     comments: document.getElementById("comments").value
   };
@@ -111,12 +146,19 @@ document.getElementById("serviceForm").addEventListener("submit", (event) => {
             contamination: record.contamination,
             overflow: record.overflow,
             service_completed: record.serviceCompleted,
+            not_serviced_reason: record.notServicedReason,
+            not_serviced_explanation: record.notServicedExplanation,
             damaged: record.damaged,
-            comments: record.comments
+            comments: record.comments,
         })
     })
         .then(response => response.json())
         .then(data => {
+            if (!data.success) {
+                document.getElementById("submitMessage").textContent = data.message;
+                return;
+            }
+
             if (data.success) {
 
                 // Keep the instant dashboard update
@@ -131,6 +173,8 @@ document.getElementById("serviceForm").addEventListener("submit", (event) => {
         })
         .catch(error => {
             console.error("Submit error:", error);
+            document.getElementById("submitMessage").textContent =
+                "Could not submit the record. Please try again.";
         });
 });
 

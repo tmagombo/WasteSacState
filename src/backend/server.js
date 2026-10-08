@@ -36,6 +36,81 @@ const serviceFile = path.join(
 app.post("/api/service-records", (req, res) => {
     const record = req.body;
 
+        if (!record || typeof record !== "object" || Array.isArray(record)) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid form data."
+        });
+    }
+
+    if (typeof record.driver !== "string" || record.driver.trim() === "") {
+        return res.status(400).json({
+            success: false,
+            message: "Please enter a valid driver name."
+        });
+    }
+
+    if (![0, 25, 50, 75, 100].includes(record.fullness)) {
+        return res.status(400).json({
+            success: false,
+            message: "Please select a valid fullness."
+        });
+    }
+
+    if (record.contamination !== "Yes" && record.contamination !== "No") {
+        return res.status(400).json({
+            success: false,
+            message: "Please select Yes or No for contamination."
+        });
+    }
+    if (record.overflow !== "Yes" && record.overflow !== "No") {
+        return res.status(400).json({
+            success: false,
+            message: "Please select Yes or No for overflow."
+        });
+    }
+
+    if (record.service_completed !== "Yes" && record.service_completed !== "No") {
+        return res.status(400).json({
+            success: false,
+            message: "Please select whether the service was completed."
+        });
+    }
+
+    if (record.damaged !== "Yes" && record.damaged !== "No") {
+        return res.status(400).json({
+            success: false,
+            message: "Please select Yes or No for damage."
+        });
+    }
+
+    if (record.service_completed === "No") {
+        if (!["overflowing", "blocked", "locked", "contaminated", "other"]
+            .includes(record.not_serviced_reason)) {
+            return res.status(400).json({
+                success: false,
+                message: "Please select a valid reason for incomplete service."
+            });
+        }
+
+        if (record.not_serviced_reason === "other") {
+            if (typeof record.not_serviced_explanation !== "string" ||
+                record.not_serviced_explanation.trim() === "") {
+                return res.status(400).json({
+                    success: false,
+                    message: "Please explain why the service was not completed."
+                });
+            }
+        }
+    }
+
+    if (record.comments !== undefined && typeof record.comments !== "string") {
+        return res.status(400).json({
+            success: false,
+            message: "Comments must be text."
+        });
+    }
+
     console.log("New service record:");
     console.log(record);
 
@@ -49,9 +124,13 @@ app.post("/api/service-records", (req, res) => {
         record.contamination,
         record.overflow,
         record.service_completed,
+        record.not_serviced_reason,
+        record.not_serviced_explanation,
         record.damaged,
-        `"${(record.comments || "").replace(/"/g, '""')}"`
-    ].join(",") + "\n";
+        record.comments
+    ]
+        .map(value => `"${String(value ?? "").replace(/"/g, '""')}"`)
+        .join(",") + "\n";
 
     fs.appendFile(serviceFile, row, (err) => {
         if (err) {

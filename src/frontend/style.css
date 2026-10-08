@@ -184,3 +184,16 @@ label {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+.servicefollowup {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  background: #f3f7f5;
+  border-left: 4x solid #0f6b4c;
+  border-radius: 8px;
+}
+
+[hidden] {
+  display: none !important;
+}
