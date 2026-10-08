@@ -154,6 +154,11 @@ document.getElementById("serviceForm").addEventListener("submit", (event) => {
     })
         .then(response => response.json())
         .then(data => {
+            if (!data.success) {
+                document.getElementById("submitMessage").textContent = data.message;
+                return;
+            }
+
             if (data.success) {
 
                 // Keep the instant dashboard update
@@ -168,6 +173,8 @@ document.getElementById("serviceForm").addEventListener("submit", (event) => {
         })
         .catch(error => {
             console.error("Submit error:", error);
+            document.getElementById("submitMessage").textContent =
+                "Could not submit the record. Please try again.";
         });
 });
 
