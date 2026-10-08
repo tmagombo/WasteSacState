@@ -96,13 +96,42 @@ document.getElementById("serviceForm").addEventListener("submit", (event) => {
     comments: document.getElementById("comments").value
   };
 
-  serviceRecords.push(record);
-  updateDashboard();
+    fetch("/api/service-records", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            service_id: Date.now(),
+            bin_id: selectedBin.id,
+            driver: record.driver,
+            date: new Date().toISOString().split("T")[0],
+            time: new Date().toTimeString().slice(0, 5),
+            fullness: record.fullness,
+            contamination: record.contamination,
+            overflow: record.overflow,
+            service_completed: record.serviceCompleted,
+            damaged: record.damaged,
+            comments: record.comments
+        })
+    })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
 
-  document.getElementById("submitMessage").textContent =
-    `Service record submitted for ${selectedBin.id} at ${record.dateTime}.`;
+                // Keep the instant dashboard update
+                serviceRecords.push(record);
+                updateDashboard();
 
-  event.target.reset();
+                document.getElementById("submitMessage").textContent =
+                    `Service record saved for ${selectedBin.id}.`;
+
+                event.target.reset();
+            }
+        })
+        .catch(error => {
+            console.error("Submit error:", error);
+        });
 });
 
 function updateDashboard() {
