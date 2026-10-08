@@ -1,3 +1,4 @@
+
 let bins = [];
 
 fetch("/data/bin-inventory.csv")
@@ -97,7 +98,7 @@ function updateServiceFields() {
     noteInput.disabled = !needsExplanation;
     noteInput.required = needsExplanation;
 
-    if (needsExplanation) {
+    if (!needsExplanation) {
         noteInput.value = "";
     }
 }
@@ -124,6 +125,8 @@ document.getElementById("serviceForm").addEventListener("submit", (event) => {
     contamination: document.getElementById("contamination").value,
     overflow: document.getElementById("overflow").value,
     serviceCompleted: document.getElementById("serviceCompleted").value,
+    notServicedReason: serviceCompleted.value === "No" ? reasonSelect.value : "",
+    notServicedExplanation: serviceCompleted.value === "No" && reasonSelect.value == "other" ? noteInput.value.trim() : "",
     damaged: document.getElementById("damaged").value,
     comments: document.getElementById("comments").value
   };
@@ -143,8 +146,10 @@ document.getElementById("serviceForm").addEventListener("submit", (event) => {
             contamination: record.contamination,
             overflow: record.overflow,
             service_completed: record.serviceCompleted,
+            not_serviced_reason: record.notServicedReason,
+            not_serviced_explanation: record.notServicedExplanation,
             damaged: record.damaged,
-            comments: record.comments
+            comments: record.comments,
         })
     })
         .then(response => response.json())

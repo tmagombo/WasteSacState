@@ -49,9 +49,13 @@ app.post("/api/service-records", (req, res) => {
         record.contamination,
         record.overflow,
         record.service_completed,
+        record.not_serviced_reason,
+        record.not_serviced_explanation,
         record.damaged,
-        `"${(record.comments || "").replace(/"/g, '""')}"`
-    ].join(",") + "\n";
+        record.comments
+    ]
+        .map(value => `"${String(value ?? "").replace(/"/g, '""')}"`)
+        .join(",") + "\n";
 
     fs.appendFile(serviceFile, row, (err) => {
         if (err) {
