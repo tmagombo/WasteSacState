@@ -74,6 +74,38 @@ function loadBin(binId) {
 
 lookupBtn.addEventListener("click", () => loadBin(input.value));
 
+const serviceCompleted = document.getElementById("serviceCompleted");
+const reasonFields = document.getElementById("serviceIncomplete");
+const reasonSelect = document.getElementById("serviceIncompleteReason");
+const noteFields = document.getElementById("serviceIncompleteExplanation");
+const noteInput = document.getElementById("driverExplanation");
+
+function updateServiceFields() {
+    const incomplete = serviceCompleted.value == "No";
+
+    reasonFields.hidden = !incomplete;
+    reasonSelect.disabled = !incomplete;
+    reasonSelect.required = incomplete;
+
+    if (!incomplete) {
+        reasonSelect.value = "";
+    }
+
+    const needsExplanation = incomplete && reasonSelect.value == "other";
+
+    noteFields.hidden = !needsExplanation;
+    noteInput.disabled = !needsExplanation;
+    noteInput.required = needsExplanation;
+
+    if (needsExplanation) {
+        noteInput.value = "";
+    }
+}
+
+serviceCompleted.addEventListener("change", updateServiceFields);
+reasonSelect.addEventListener("change", updateServiceFields);
+updateServiceFields();
+
 document.getElementById("serviceForm").addEventListener("submit", (event) => {
   event.preventDefault();
 

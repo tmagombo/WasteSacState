@@ -87,6 +87,32 @@
           </select>
         </label>
 
+        <div id="serviceIncomplete" class="servicefollowup" hidden>
+          <label>
+            Why was the service not completed?
+              <select id="serviceIncompleteReason" disabled>
+                <option value="">Select a reason</option>
+                <option value="overflowing">Overflowing (too full to lift)</option>
+                <option value="blocked">Blocked</option>
+                <option value="locked">Locked</option>
+                <option value="contaminated">Contaminated</option>
+                <option value="other">Other</option>
+              </select>
+          </label>
+
+          <div id="serviceIncompleteExplanation" hidden>
+            <label>
+              Please explain what happened
+              <textarea
+                id="driverExplanation"
+                rows="3"
+                placeholder="Let us know why the bin was unable to be collected"
+                disabled
+                ></textarea>
+            </label>
+          </div>
+        </div>
+
         <label>
           Damaged Bin / Maintenance Issue
           <select id="damaged" required>
