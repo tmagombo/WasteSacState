@@ -7,20 +7,271 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div>
-      <h1>Records</h1>
-      <p>Page to display service records and related information.</p>
+<header class="topbar">
+  <div>
+    <h1>Records</h1>
+    <p>Service history for all bins.</p>
+  </div>
+  <a href="index.html" class="badge">Back to Form</a>
+</header>
+
+<main class="container">
+  <div class="toolbar">
+    <button id="csvBtn" type="button" class="filter-btn">Load CSV</button>
+    <input id="csvFile" type="file" accept=".csv" multiple hidden />
+
+    <div class="filter-wrap">
+      <button id="filterBtn" type="button" class="filter-btn">Filters ▾</button>
+      <div id="filterPanel" class="filter-panel" hidden>
+        <div class="fp-title">Date Range</div>
+        <div class="fp-dates">
+          <input id="from" type="date" aria-label="From date" />
+          <input id="to" type="date" aria-label="To date" />
+        </div>
+
+        <div class="fp-group" data-key="building">
+          <button type="button" class="fp-item">Building <span class="cnt"></span><span>›</span></button>
+          <div class="submenu" hidden></div>
+        </div>
+        <div class="fp-group" data-key="driver">
+          <button type="button" class="fp-item">Driver <span class="cnt"></span><span>›</span></button>
+          <div class="submenu" hidden></div>
+        </div>
+        <div class="fp-group" data-key="type">
+          <button type="button" class="fp-item">Bin Type <span class="cnt"></span><span>›</span></button>
+          <div class="submenu" hidden></div>
+        </div>
+
+        <label class="fp-check"><input id="flagsOnly" type="checkbox" /> Only show flags</label>
+        <button id="clear" type="button" class="fp-clear">Clear filters</button>
+      </div>
     </div>
-    <a href="index.html" class="badge">Back to Form</a>
-  </header>
+  </div>
 
-  <main class="container">
-    <section class="card">
-      <h2>About This Page</h2>
-      <p class="muted">This page displays all service records for the user.</p>
-    </section>
-  </main>
+  <section class="card">
+    <div class="table-wrap">
+      <table>
+        <thead>
+        <tr><th>Date</th><th>Bin</th><th>Location</th><th>Driver</th><th>Fullness</th><th>Flags</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p id="empty" class="muted" hidden>No records match your filters.</p>
+    <div class="legend">
+      <span class="icon overflow">⚠</span> Overflow
+      <span class="icon contam">!</span> Contamination
+      <span class="icon damaged">▣</span> Damaged bin
+      <span class="icon notdone">✕</span> Not completed
+      <span class="icon ok">✓</span> No issues
+    </div>
+  </section>
+</main>
 
+<script>
+  const CSV_URL = "/data/sample-service-records.csv";
+  const BINS_URL = "/data/bin-inventory.csv";
+
+  let records = [];
+  const sel = { building: new Set(), driver: new Set(), type: new Set() };
+  const get = {
+    building: r => r.location,
+    driver: r => r.driver,
+    type: r => r.bin_type
+  };
+
+  const esc = s => String(s ?? "").replace(/[&<>"']/g,
+    c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const yes = v => v === true || v === 1 || String(v).toLowerCase() === "yes";
+  const isFlag = v => { const s = String(v ?? "").trim().toLowerCase(); return s !== "" && s !== "no"; };
+  const hasFlag = r => yes(r.overflow) || yes(r.contamination) || yes(r.damaged) || !yes(r.completed);
+
+  function icons(r) {
+    const f = [];
+    if (yes(r.overflow))      f.push('<span class="icon overflow" title="Overflow">⚠</span>');
+    if (yes(r.contamination)) f.push('<span class="icon contam" title="Contamination">!</span>');
+    if (yes(r.damaged))       f.push('<span class="icon damaged" title="Damaged bin">▣</span>');
+    if (!yes(r.completed))    f.push('<span class="icon notdone" title="Not completed">✕</span>');
+    return f.length ? f.join("") : '<span class="icon ok" title="No issues">✓</span>';
+  }
+
+  function render() {
+    const from = document.getElementById("from").value;
+    const to = document.getElementById("to").value;
+    const flagsOnly = document.getElementById("flagsOnly").checked;
+
+    const list = records.filter(r => {
+      const day = String(r.created_at || "").slice(0, 10);
+      if (from && day < from) return false;
+      if (to && day > to) return false;
+      if (flagsOnly && !hasFlag(r)) return false;
+      for (const k in sel) if (sel[k].size && !sel[k].has(get[k](r))) return false;
+      return true;
+    });
+
+    document.getElementById("rows").innerHTML = list.map(r => {
+      const d = new Date(r.created_at);
+      const date = isNaN(d) ? "—" : d.toLocaleDateString(undefined, { month: "numeric", day: "numeric" });
+      return `
+      <tr title="${esc(r.note)}">
+        <td>${esc(date)}</td>
+        <td>${esc(r.bin_id)}</td>
+        <td>${esc(r.location || "—")}</td>
+        <td>${esc(r.driver)}</td>
+        <td>${esc(r.fullness)}%</td>
+        <td class="flagcell">${icons(r)}</td>
+      </tr>`;
+    }).join("");
+
+    document.getElementById("empty").hidden = list.length > 0;
+
+    for (const k in sel) {
+      const cnt = document.querySelector(`.fp-group[data-key="${k}"] .cnt`);
+      cnt.textContent = sel[k].size ? `(${sel[k].size})` : "";
+    }
+  }
+
+  function buildSubmenus() {
+    for (const k in sel) {
+      const values = [...new Set(records.map(get[k]).filter(Boolean))].sort();
+      const menu = document.querySelector(`.fp-group[data-key="${k}"] .submenu`);
+      menu.innerHTML = values.length
+        ? values.map(v => `<label><input type="checkbox" value="${esc(v)}" /> ${esc(v)}</label>`).join("")
+        : '<span class="muted">No options</span>';
+      menu.querySelectorAll("input").forEach(cb => cb.addEventListener("change", () => {
+        cb.checked ? sel[k].add(cb.value) : sel[k].delete(cb.value);
+        render();
+      }));
+    }
+  }
+
+  const panel = document.getElementById("filterPanel");
+  const closeSubmenus = () => document.querySelectorAll(".submenu").forEach(m => m.hidden = true);
+
+  document.getElementById("filterBtn").addEventListener("click", e => {
+    e.stopPropagation();
+    panel.hidden = !panel.hidden;
+    closeSubmenus();
+  });
+  document.querySelectorAll(".fp-item").forEach(btn => btn.addEventListener("click", e => {
+    e.stopPropagation();
+    const menu = btn.nextElementSibling;
+    const open = menu.hidden;
+    closeSubmenus();
+    menu.hidden = !open;
+  }));
+  panel.addEventListener("click", e => e.stopPropagation());
+  document.addEventListener("click", () => { panel.hidden = true; closeSubmenus(); });
+
+  ["from", "to", "flagsOnly"].forEach(id => document.getElementById(id).addEventListener("input", render));
+  document.getElementById("clear").addEventListener("click", () => {
+    document.getElementById("from").value = "";
+    document.getElementById("to").value = "";
+    document.getElementById("flagsOnly").checked = false;
+    for (const k in sel) sel[k].clear();
+    document.querySelectorAll(".submenu input").forEach(cb => cb.checked = false);
+    render();
+  });
+
+    let serviceRows = [], binRows = [];
+
+    function parseCSV(text) {
+      const rows = [];
+      let row = [], cur = "", inQ = false;
+      text = text.replace(/^\uFEFF/, "");
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (inQ) {
+          if (c === '"') {
+            if (text[i + 1] === '"') { cur += '"'; i++; } else inQ = false;
+          } else cur += c;
+        } else if (c === '"') inQ = true;
+        else if (c === ",") { row.push(cur); cur = ""; }
+        else if (c === "\n" || c === "\r") {
+          if (c === "\r" && text[i + 1] === "\n") i++;
+          row.push(cur); cur = "";
+          if (row.some(v => v !== "")) rows.push(row);
+          row = [];
+        } else cur += c;
+      }
+      if (cur !== "" || row.length) { row.push(cur); if (row.some(v => v !== "")) rows.push(row); }
+      return rows;
+    }
+
+    const normKey = h => h.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+
+    function toObjects(text) {
+      const rows = parseCSV(text);
+      const header = rows.shift().map(normKey);
+      return rows.map(r => Object.fromEntries(header.map((h, i) => [h, (r[i] ?? "").trim()])));
+    }
+
+    const binKey = id => String(id || "").trim().toUpperCase().replace(/^BIN0*(\d+)$/, "BIN$1");
+
+    function setRecords(serviceRows, binRows) {
+      const bins = {};
+      binRows.forEach(b => bins[binKey(b.bin_id)] = b);
+
+      records = serviceRows.map(r => {
+        const bin = bins[binKey(r.bin_id)] || {};
+        const done = String(r.service_completed).toLowerCase() === "yes";
+        const reason = [r.not_serviced_reason, r.not_serviced_explanation].filter(Boolean).join(": ");
+        return {
+          bin_id: r.bin_id,
+          driver: r.driver,
+          fullness: r.fullness,
+          contamination: r.contamination,
+          overflow: r.overflow,
+          completed: done ? "Yes" : "No",
+          damaged: isFlag(r.damaged) ? "Yes" : "No",
+          location: bin.building_service_location || "",
+          bin_type: bin.waste_stream || "",
+          note: [r.comments, !done && reason ? "Not serviced - " + reason : ""].filter(Boolean).join(" | "),
+          created_at: r.date ? `${r.date}T${r.time || "00:00"}:00` : ""
+        };
+      });
+
+      records.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+      for (const k in sel) sel[k].clear();
+      const el = document.getElementById("empty");
+      el.textContent = "No records match your filters.";
+      buildSubmenus();
+      render();
+    }
+
+    async function load() {
+      try {
+        const res = await fetch(CSV_URL + "?t=" + Date.now());
+        if (!res.ok) throw new Error("service CSV not found");
+        serviceRows = toObjects(await res.text());
+      } catch (err) {
+        const el = document.getElementById("empty");
+        el.hidden = false;
+        el.textContent = "Could not load the CSV files. Click Load CSV and select both files, or open this page through localhost.";
+        return;
+      }
+      try {
+        const b = await fetch(BINS_URL + "?t=" + Date.now());
+        if (b.ok) binRows = toObjects(await b.text());
+      } catch (e) { /* inventory is optional */ }
+      setRecords(serviceRows, binRows);
+    }
+
+    document.getElementById("csvBtn").addEventListener("click", () =>
+      document.getElementById("csvFile").click());
+
+    document.getElementById("csvFile").addEventListener("change", async e => {
+      for (const file of e.target.files) {
+        const rows = toObjects(await file.text());
+        if (!rows.length) continue;
+        if ("waste_stream" in rows[0]) binRows = rows;   // bin-inventory.csv
+        else serviceRows = rows;                          // service records
+      }
+      e.target.value = "";
+      setRecords(serviceRows, binRows);
+    });
+
+    load();
+</script>
 </body>
 </html>
