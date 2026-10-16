@@ -1,5 +1,6 @@
 const express = require("express");
 const path = require("path");
+const smartsheet = require("smartsheet");
 require("dotenv").config();
 const fs = require("fs");
 const app = express();
@@ -9,6 +10,37 @@ app.use(express.json());
 
 // Serve frontend files
 app.use(express.static(path.join(__dirname, "../frontend")));
+
+const smartsheetClient = smartsheet.createClient({
+    accessToken: process.env.SMARTSHEET_ACCESS_TOKEN
+});
+
+app.get("/api/smartsheet-test", async (req, res) => {
+    try {
+        const sheet = await smartsheetClient.sheets.getSheet({
+            id: process.env.SMARTSHEET_SHEET_ID
+        });
+
+        console.log("Connected to:", sheet.name);
+
+        res.json({
+            success: true,
+            name: sheet.name,
+            rows: sheet.rows.length,
+            columns: sheet.columns.length
+        });
+
+    } catch (error) {
+        console.error("SMARTSHEET ERROR:", error);
+
+        res.status(error.statusCode || 500).json({
+            success: false,
+            statusCode: error.statusCode,
+            errorCode: error.errorCode,
+            message: error.message
+        });
+    }
+});
 
 app.use("/data", express.static(
     path.join(__dirname, "../../data")
