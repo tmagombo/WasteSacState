@@ -170,17 +170,42 @@ label {
   color: #66736d;
 }
 
-.member {
+#teamContainer {
+  display: grid;
+  /**/
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); 
+  gap: 25px;
+  justify-items: center;
+}
+
+.name {
+  color: #043927;
+  font-weight: bold;
+  margin-bottom: 16px;
+}
+
+.email {
+  color: blue;
+}
+
+.team {
   text-align: center;
   margin-bottom: 30px;
 }
-.member img {
-  width: 300px;
+
+.team img {
+  width: 100%;
+  max-width: 300px;
   height: 400px;
+  object-fit: cover;
   border-radius: 15px;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.2);
-  margin-bottom: 10px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  padding: 5px;
+  background-color: #043927;
+  margin-bottom: 16px;
+  
 }
+
 .role {
   color: gray;
 }
