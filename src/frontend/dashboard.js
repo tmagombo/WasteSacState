@@ -1,5 +1,5 @@
 let bins = [];
-let seviceRecords = [];
+let serviceRecords = [];
 
 const buildingFilter = document.getElementById("buildingFilter")
 const dateRangeFilter = document.getElementById("dateRangeFilter");
