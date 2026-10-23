@@ -1,21 +1,21 @@
-service_id,bin_id,driver,date,time,fullness,contamination,overflow,service_completed,damaged,comments,not_serviced_reason,not_serviced_explanation
-1,BIN001,Driver 1,2026-09-16,09:15,25,No,No,Yes,No,
-2,BIN002,Driver 1,2026-09-16,09:20,75,No,No,Yes,No,
-3,BIN003,Driver 2,2026-09-16,10:05,100,Yes,Yes,Yes,No,Food contamination
-4,BIN004,Driver 2,2026-09-16,10:20,50,No,No,Yes,Yes,Wheel damaged
-1791428876080,BIN0001,Tristan,2026-10-08,20:07,100,No,Yes,Yes,No,""
-1791429368056,BIN0005,Trent,2026-10-08,20:16,50,No,No,Yes,No,""
-1791443257086,BIN0006,Test1,2026-10-08,00:07,75,No,No,No,No,""
-1791443311898,BIN0006,Test2,2026-10-08,00:08,100,Yes,Yes,Yes,Yes,"this is a comment"
-1791444451388,BIN0007,TEst3,2026-10-08,00:27,100,No,No,No,No,""
-"1791444519935","BIN0007","Test4","2026-10-08","00:28","100","No","No","No","No","","other",""
-"1791445005122","BIN0001","TEst5","2026-10-08","00:36","0","No","No","No","No","","other",""
-"1791445289565","BIN0009","Test6","2026-10-08","00:41","50","Yes","Yes","No","Yes","","other","EXPLANATION TEST PLS WORK"
-"1791445350715","BIN0009","Test7","2026-10-08","00:42","25","No","No","Yes","No","","",""
+service_id,bin_id,driver,date,time,fullness,contamination,overflow,service_completed,not_serviced_reason,not_serviced_explanation,damaged,comments
+1,BIN001,Driver 1,2026-09-16,09:15,25,No,No,Yes,,,No,
+2,BIN002,Driver 1,2026-09-16,09:20,75,No,No,Yes,,,No,
+3,BIN003,Driver 2,2026-09-16,10:05,100,Yes,Yes,Yes,,,No,Food contamination
+4,BIN004,Driver 2,2026-09-16,10:20,50,No,No,Yes,,,Yes,Wheel damaged
+1791428876080,BIN0001,Tristan,2026-10-08,20:07,100,No,Yes,Yes,,,No,""
+1791429368056,BIN0005,Trent,2026-10-08,20:16,50,No,No,Yes,,,No,""
+1791443257086,BIN0006,Test1,2026-10-08,00:07,75,No,No,No,,,No,""
+1791443311898,BIN0006,Test2,2026-10-08,00:08,100,Yes,Yes,Yes,,,Yes,"this is a comment"
+1791444451388,BIN0007,TEst3,2026-10-08,00:27,100,No,No,No,,,No,""
+"1791444519935","BIN0007","Test4","2026-10-08","00:28","100","No","No","No","other","","No",""
+"1791445005122","BIN0001","TEst5","2026-10-08","00:36","0","No","No","No","other","","No",""
+"1791445289565","BIN0009","Test6","2026-10-08","00:41","50","Yes","Yes","No","other","EXPLANATION TEST PLS WORK","Yes",""
+"1791445350715","BIN0009","Test7","2026-10-08","00:42","25","No","No","Yes","","","No",""
 "1791480837970","BIN0009","Test8","2026-10-08","10:33","100","No","No","No","other","Other test","No",""
 "1791480938034","BIN0010","Test9","2026-10-08","10:35","75","Yes","Yes","No","other","Other format test","Yes",""
 "1791481033112","BIN0003","TEst10","2026-10-08","10:37","75","No","No","No","other","Other format test","No",""
 "1791481132725","BIN0003","Test11","2026-10-08","10:38","100","No","Yes","No","overflowing","","No",""
 "1791614844719","BIN0002","Wen Yu","2026-10-10","23:47","75","No","No","Yes","","","No",""
 "1791619117186","BIN0003","Wen Yu test 1","2026-10-10","00:58","75","No","Yes","Yes","","","No",""
-"1792690166961","BIN0250","HEHE","2026-10-22","10:29","100","Yes","Yes","No","overflowing","","Yes",""
+"1792713127214","BIN0001","SP3 test1","2026-10-22","16:52","100","No","No","Yes","","","No",""

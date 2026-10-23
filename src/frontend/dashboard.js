@@ -1,0 +1,397 @@
+let bins = [];
+let serviceRecords = [];
+
+const buildingFilter = document.getElementById("buildingFilter")
+const dateRangeFilter = document.getElementById("dateRangeFilter");
+const dashboardMessage = document.getElementById("dashboardMessage")
+
+//fetch CSV file and convert rows to objects
+async function loadCSV(url) {
+    const response = await fetch(url, {cache: "no-store"});
+
+    if (!response.ok) {
+        throw new Error(`Could not load ${url}: ${response.status}`);
+    }
+
+    const csvText = await response.text();
+    const result = Papa.parse(csvText, {
+        header: true,
+        skipEmptyLines: "greedy",
+        transformHeader: header => header.trim()
+    });
+
+    if (result.errors.length > 0) {
+        console.error("CSV formatting errors:", result.errors);
+        throw new Error(`Check the column formatting in ${url}`);
+    }
+
+    return result.data;
+}
+
+//add one option for each building
+function populateBuildings() {
+    const buildings = [...new Set(
+        bins.map(bin => bin.building).filter(Boolean)
+    )].sort((a,b) => a.localeCompare(b));
+
+    buildingFilter.replaceChildren(new Option("WHOLE CAMPUS", ""));
+
+    for (const building of buildings) {
+        buildingFilter.add(new Option(building, building));
+    }
+}
+
+//load dashboard
+async function loadDashboard() {
+    dashboardMessage.textContent = "Loading dashboard data...";
+    buildingFilter.disabled = true;
+
+    try {
+        const [binRows, serviceRows] = await Promise.all([
+            loadCSV("/data/bin-inventory.csv"),
+            loadCSV("/data/sample-service-records.csv")
+        ]);
+
+        bins = binRows.map(row => ({
+            id: String(row["Bin ID"] ?? "").trim().toUpperCase(),
+            building: String(row["Building / Service Location"] ?? "").trim(),
+            location: String(row["Bin Location"] ?? "").trim(),
+            wasteStream: String(row["Waste Stream"] ?? "").trim(),
+            container: String(row["Container Size"] ?? "").trim(),
+            active: String(row["Active"] ?? "").trim().toLowerCase() === "yes"
+        }));
+
+        serviceRecords = serviceRows;
+        populateBuildings();
+
+        dashboardMessage.textContent = `Loaded ${bins.length} bins and ${serviceRecords.length} service records.`;
+
+        buildingFilter.disabled = false;
+        updateSummary();
+    }
+
+    catch (error) {
+        console.error("Dashboard loading failed:", error);
+
+        dashboardMessage.textContent = "Could not load dashboard data. Check the browser console for details";
+
+    }
+}
+
+// Match service records to the exact IDs in the inventory.
+function getRecordBinId(record) {
+    return String(record.bin_id ?? "").trim().toUpperCase();
+}
+
+function isIncomplete(record) {
+    return String(record.service_completed ?? "")
+        .trim().toLowerCase() === "no";
+}
+
+function getAverageFullness(records) {
+    const values = records
+        .map(record => String(record.fullness ?? "").trim())
+        .filter(value => value !== "")
+        .map(Number)
+        .filter(value =>
+            Number.isFinite(value) && value >= 0 && value <= 100
+        );
+
+    if (values.length === 0) {
+        return "No data";
+    }
+
+    const total = values.reduce((sum, value) => sum + value, 0);
+    return `${Math.round(total / values.length)}%`;
+}
+
+// Add text safely to a table cell.
+function addCell(row, text) {
+    const cell = document.createElement("td");
+    cell.textContent = text;
+    row.appendChild(cell);
+    return cell;
+}
+
+function setTableHeaders(labels) {
+    const head = document.getElementById("overviewTableHead");
+    const row = document.createElement("tr");
+
+    for (const label of labels) {
+        const cell = document.createElement("th");
+        cell.scope = "col";
+        cell.textContent = label;
+        row.appendChild(cell);
+    }
+
+    head.replaceChildren(row);
+}
+
+function getRecordDate(record) {
+    const date = String(record.date ?? "").trim();
+    const time = String(record.time ?? "").trim() || "00:00";
+
+    return new Date(`${date}T${time}`);
+}
+
+function getLastCompleted(binId) {
+    // Use all loaded history, regardless of the date filter.
+    const dates = serviceRecords
+        .filter(record =>
+            getRecordBinId(record) === binId &&
+            String(record.service_completed ?? "")
+                .trim().toLowerCase() === "yes"
+        )
+        .map(getRecordDate)
+        .filter(date => Number.isFinite(date.getTime()));
+
+    if (dates.length === 0) {
+        return "No completed service recorded";
+    }
+
+    const latest = new Date(
+        Math.max(...dates.map(date => date.getTime()))
+    );
+
+    return latest.toLocaleString([], {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit"
+    });
+}
+
+function addIncompleteDetails(cell, records) {
+    const incompleteRecords = records.filter(isIncomplete);
+
+    if (incompleteRecords.length === 0) {
+        cell.textContent = "0";
+        return;
+    }
+
+    // Native HTML details provides an expandable section.
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent =
+        `${incompleteRecords.length} — View details`;
+
+    details.appendChild(summary);
+
+    for (const record of incompleteRecords) {
+        const entry = document.createElement("p");
+
+        const date = String(record.date ?? "").trim();
+        const time = String(record.time ?? "").trim();
+        const reason = String(record.not_serviced_reason ?? "")
+            .trim() || "Reason not recorded";
+        const explanation = String(
+            record.not_serviced_explanation ?? ""
+        ).trim();
+
+        entry.textContent =
+            `${date} ${time} — ${reason}` +
+            (explanation ? `: ${explanation}` : "");
+
+        details.appendChild(entry);
+    }
+
+    cell.appendChild(details);
+}
+
+function updateOverviewTable(matchingBins, matchingRecords) {
+    const selectedBuilding = buildingFilter.value;
+    const title = document.getElementById("tableTitle");
+    const body = document.getElementById("overviewTableBody");
+    const message = document.getElementById("tableMessage");
+
+    // Remove the previous rows before rebuilding the table.
+    body.replaceChildren();
+
+    if (selectedBuilding === "") {
+        title.textContent = "Buildings on Campus";
+
+        setTableHeaders([
+            "Building",
+            "Bins",
+            "Average Fullness",
+            "Incomplete Services",
+            "Details"
+        ]);
+
+        const buildings = [...new Set(
+            bins.map(bin => bin.building).filter(Boolean)
+        )].sort((a, b) => a.localeCompare(b));
+
+        for (const building of buildings) {
+            const buildingBins = bins.filter(bin =>
+                bin.building === building
+            );
+
+            const binIds = new Set(
+                buildingBins.map(bin => bin.id)
+            );
+
+            const buildingRecords = matchingRecords.filter(record =>
+                binIds.has(getRecordBinId(record))
+            );
+
+            const row = document.createElement("tr");
+
+            addCell(row, building);
+            addCell(row, buildingBins.length);
+            addCell(row, getAverageFullness(buildingRecords));
+            addCell(
+                row,
+                buildingRecords.filter(isIncomplete).length
+            );
+
+            const actionCell = addCell(row, "");
+            const button = document.createElement("button");
+
+            button.type = "button";
+            button.textContent = "View bins";
+            button.setAttribute(
+                "aria-label", `View bins at ${building}`
+            );
+
+            button.addEventListener("click", () => {
+                buildingFilter.value = building;
+                updateSummary();
+            });
+
+            actionCell.appendChild(button);
+            body.appendChild(row);
+        }
+
+        // Explain any difference between campus and building totals.
+        const attributedIds = new Set(
+            bins.filter(bin => bin.building).map(bin => bin.id)
+        );
+
+        const unmatchedCount = matchingRecords.filter(record =>
+            !attributedIds.has(getRecordBinId(record))
+        ).length;
+
+        message.textContent =
+            "Averages and service counts reflect the selected date range.";
+
+        if (unmatchedCount > 0) {
+            message.textContent +=
+                ` ${unmatchedCount} service records could not be matched ` +
+                "to a building. They are included in the campus summary.";
+        }
+    } else {
+        title.textContent = `Bins at ${selectedBuilding}`;
+
+        setTableHeaders([
+            "Bin ID",
+            "Average Fullness",
+            "Last Completed",
+            "Incomplete Services"
+        ]);
+
+        const sortedBins = [...matchingBins].sort((a, b) =>
+            a.id.localeCompare(b.id, undefined, { numeric: true })
+        );
+
+        for (const bin of sortedBins) {
+            const binRecords = matchingRecords.filter(record =>
+                getRecordBinId(record) === bin.id
+            );
+
+            const row = document.createElement("tr");
+
+            addCell(row, bin.id);
+            addCell(row, getAverageFullness(binRecords));
+            addCell(row, getLastCompleted(bin.id));
+
+            const incompleteCell = addCell(row, "");
+            addIncompleteDetails(incompleteCell, binRecords);
+
+            body.appendChild(row);
+        }
+
+        message.textContent =
+            "Average fullness and incomplete services reflect the selected " +
+            "date range. Last Completed uses all available history.";
+    }
+}
+
+function updateSummary() {
+    const selectedBuilding = buildingFilter.value;
+    const selectedRange = dateRangeFilter.value;
+
+    //empty building selection = whole campus
+    const matchingBins = bins.filter(bin => selectedBuilding === "" || bin.building === selectedBuilding);
+
+    const matchingBinIds = new Set(matchingBins.map(bin => bin.id));
+
+    //include today and preceding days
+
+    const now = new Date();
+    const cutoff = new Date(now);
+    cutoff.setHours(0,0,0,0);
+
+    if (selectedRange !== "all") {
+        cutoff.setDate(cutoff.getDate() - (Number(selectedRange) - 1));
+    }
+
+    const matchingRecords = serviceRecords.filter(record => {
+        const binId = String(record.bin_id ?? "").trim().toUpperCase();
+
+        //campus totals include records even if their bin is missing from inventory
+        //a building view needs a matching bin
+        if (selectedBuilding !== "" && !matchingBinIds.has(binId)) {
+            return false;
+        }
+
+        if (selectedRange === "all") {
+            return true;
+        }
+
+        const date = String(record.date ?? "").trim();
+        const time = String(record.time ?? "").trim() || "00:00";
+        const recordedAt = new Date(`${date}T${time}`);
+
+        return Number.isFinite(recordedAt.getTime()) &&
+            recordedAt >= cutoff && recordedAt <= now;
+    });
+
+    const completed = matchingRecords.filter(record =>
+        String(record.service_completed).trim().toLowerCase() === "yes"
+    ).length;
+
+    const incomplete = matchingRecords.filter(record =>
+        String(record.service_completed).trim().toLowerCase() === "no"
+    ).length;
+
+    //skip missing or invalid readings instead of making them zero
+    const fullnessValues = matchingRecords
+        .map(record => String(record.fullness ?? "").trim())
+        .filter(value => value !== "")
+        .map(Number)
+        .filter(value =>
+            Number.isFinite(value) && value >= 0 && value <= 100
+        );
+
+        const averageFullness = fullnessValues.length > 0 ? Math.round (
+            fullnessValues.reduce((sum, value) => sum + value, 0) / fullnessValues.length
+        ) + "%"
+        : "No data";
+
+    document.getElementById("binCount").textContent = matchingBins.length;
+    document.getElementById("averageFullness").textContent = averageFullness;
+    document.getElementById("completedCount").textContent = completed;
+    document.getElementById("incompleteCount").textContent = incomplete;
+    document.getElementById("overviewTitle").textContent = 
+        selectedBuilding ? `${selectedBuilding} Overview` : "Campus Overview";
+    dashboardMessage.textContent =
+        `Sample data: ${matchingRecords.length} service records in this selection.`;
+
+    updateOverviewTable(matchingBins, matchingRecords);
+}
+
+buildingFilter.addEventListener("change", updateSummary);
+dateRangeFilter.addEventListener("change", updateSummary);
+loadDashboard();

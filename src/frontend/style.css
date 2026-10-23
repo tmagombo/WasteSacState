@@ -345,3 +345,31 @@ th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e5e7eb; }
 @media (max-width: 700px) {
   .submenu { position: static; width: 100%; margin-top: 6px; }
 }
+
+#overviewTableBody td {
+    vertical-align: middle;
+    padding: 12px 10px;
+}
+
+#overviewTableBody summary {
+    cursor: pointer;
+    color: #0f6b4c;
+    font-weight: bold;
+}
+
+#overviewTableBody details p {
+    max-width: 320px;
+    margin: 10px 0;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+#overviewTableHead th {
+  white-space: nowrap;
+}
+
+#overviewTableBody button {
+  white-space: nowrap;
+  padding: 8px 14px;
+  font-size: 0.9rem;
+}
