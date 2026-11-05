@@ -1,0 +1,158 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bin QR Codes - WasteSacState</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+        .qr-tools {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: end;
+            margin: 16px 0;
+        }
+
+            .qr-tools label {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                min-width: 240px;
+                flex: 1;
+            }
+
+            .qr-tools input {
+                padding: 10px;
+                max-width: 100%;
+            }
+
+        .qr-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill,minmax(220px,1fr));
+            gap: 16px;
+        }
+
+        .qr-card {
+            border: 1px solid #ccc;
+            border-radius: 10px;
+            padding: 14px;
+            text-align: center;
+            background: #fff;
+            break-inside: avoid;
+        }
+
+            .qr-card h3 {
+                margin: 4px 0;
+            }
+
+        .qr-image {
+            display: flex;
+            justify-content: center;
+            margin: 12px auto;
+            min-height: 150px;
+        }
+
+            .qr-image img, .qr-image canvas {
+                max-width: 100%;
+                height: auto;
+            }
+
+        .qr-meta {
+            font-size: .9rem;
+            line-height: 1.45;
+        }
+
+        .qr-status {
+            margin: 10px 0;
+        }
+
+        @media print {
+            body {
+                background: #fff !important;
+            }
+
+            .topbar, .qr-controls, .qr-status, .no-print {
+                display: none !important;
+            }
+
+            main.container {
+                width: 100%;
+                max-width: none;
+                margin: 0;
+                padding: 0;
+            }
+
+            .card {
+                border: 0 !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+            }
+
+            .qr-grid {
+                grid-template-columns: repeat(3,1fr);
+                gap: 8px;
+            }
+
+            .qr-card {
+                border: 1px solid #777;
+                border-radius: 4px;
+                padding: 8px;
+            }
+
+            .qr-image {
+                min-height: 125px;
+                margin: 6px auto;
+            }
+
+                .qr-image img, .qr-image canvas {
+                    width: 125px !important;
+                    height: 125px !important;
+                }
+        }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div>
+            <h1>WasteSacState</h1>
+            <p>Printable Bin QR Codes</p>
+        </div>
+        <nav class="topnav">
+            <a href="index.html">Service Form</a>
+            <a href="dashboard.html">Dashboard</a>
+        </nav>
+        <span class="badge">Sacramento State</span>
+    </header>
+
+    <main class="container">
+        <section class="card">
+            <h2>Generate Bin QR Codes</h2>
+            <p class="muted">Each QR code opens the service form with its bin selected.</p>
+
+            <div class="qr-controls">
+                <div class="qr-tools">
+                    <label>
+                        Service form URL
+                        <input id="baseUrl" type="url" />
+                    </label>
+                    <label>
+                        Search by bin, building, or waste stream
+                        <input id="searchInput" type="search" placeholder="Example: BIN0001 or Recycling" />
+                    </label>
+                    <button id="generateBtn" type="button">Generate QR Codes</button>
+                    <button id="printBtn" type="button">Print QR Labels</button>
+                </div>
+                <p class="muted">For phone scanning, this URL must use an address your phone can reach (not localhost).</p>
+            </div>
+
+            <p id="status" class="qr-status" role="status">Loading bin inventory...</p>
+            <div id="qrGrid" class="qr-grid"></div>
+        </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="qr-codes.js"></script>
+</body>
+</html>
