@@ -65,6 +65,8 @@ const serviceFile = path.join(
     "../../data/sample-service-records.csv"
 );
 
+console.log("CSV file being used:", serviceFile);
+
 app.post("/api/service-records", (req, res) => {
     const record = req.body;
 

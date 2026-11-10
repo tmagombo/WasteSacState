@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard - WasteSacState</title>
+    <link rel="stylesheet" href="style.css" />
+</head>
+
+<body class="dashboard-page">
+    <header class="topbar">
+        <div>
+            <h1>WasteSacState</h1>
+            <p>Waste Collection Dashboard</p>
+        </div>
+
+        <nav class="topnav">
+            <a href="index.html">Form</a>
+            <a href="dashboard.html" aria-current="page">Dashboard</a>
+            <a href="graphs.html">Graphs</a>
+            <a href="records.html">Records</a>
+            <a href="about.html">About</a>
+        </nav>
+
+        <span class="badge">Sacramento State</span>
+    </header>
+
+    <main class="container">
+        <section class="card">
+            <h2 id="overviewTitle">Campus Overview</h2>
+            <p class="muted">
+                Explore collection activity across campus or select a specific building.
+            </p>
+
+            <div class="lookup-row">
+                <label>
+                    Building
+                    <select id="buildingFilter">
+                        <option value="">Campus</option>
+                    </select>
+                </label>
+
+                <label>
+                    Date range
+                    <select id="dateRangeFilter">
+                        <option value="7">Last 7 days</option>
+                        <option value="30">Last 30 days</option>
+                        <option value="90">Last 90 days</option>
+                        <option value="365">Last year</option>
+                        <option value="all">All time</option>
+                    </select>
+                </label>
+                <label>
+                    Waste Stream
+                    <select id="streamFilter"><option value ="">All Streams</option></select>
+                </label>
+            </div>
+
+            <p id="dashboardMessage" class="message" role="status">
+                Data not connected yet
+            </p>
+        </section>
+
+        <section class="card">
+            <div class="dashboard-section-heading">
+                <h2 id="summaryTitle">Collection Summary</h2>
+                <a href="graphs.html" class="dashboard-graphs-link">View detailed graphs</a>
+            </div>
+
+            <div class="stats">
+                <div class="stat">
+                    <small>Bins in Inventory</small>
+                    <span id="binCount">-</span>
+                    <p>Across the selected location</p>
+                </div>
+
+                <div class="stat">
+                    <small>Average Fullness</small>
+                    <span id="averageFullness">-</span>
+                    <p>Reported before collection</p>
+                </div>
+
+                <div class="stat">
+                    <small>Completed Services</small>
+                    <span id="completedCount">-</span>
+                    <p>Within the selected date range</p>
+                </div>
+
+                <div class="stat stat-incomplete">
+                    <small>Incomplete Services</small>
+                    <span id="incompleteCount">-</span>
+                    <p>Within the selected date range</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2 id="tableTitle">Buildings on Campus</h2>
+            <button id="backToCampus" type="button" hidden>← All buildings</button>
+            <div class="dashboard-table-tools">
+                <label>Search this table
+                    <input id="tableSearch" type="search" placeholder="Search buildings" />
+                </label>
+                <label>Sort by
+                    <select id="tableSort"></select>
+                </label>
+                <label class="dashboard-check">
+                    <input id="recordsOnly" type="checkbox" /> Only show locations with records
+                </label>
+            </div>
+
+            <p id="tableResults" class="muted" role="status"></p>
+            <div class="table-wrap">
+                <table>
+                    <thead id="overviewTableHead">
+                        <tr>
+                            <th scope="col">Building</th>
+                            <th scope="col">Bins</th>
+                            <th scope="col">Average Fullness</th>
+                            <th scope="col">Incomplete Services</th>
+                            <th scope="col">Details</th>
+                        </tr>
+                    </thead>
+                    <tbody id="overviewTableBody"></tbody>
+                </table>
+            </div>
+            
+            <p id="tableMessage" class="muted">
+                Building and bin information will appear here once data is connected
+            </p>
+        </section>
+    </main>
+
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<script src="dashboard.js"></script>
+
+</body>
+</html>
