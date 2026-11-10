@@ -1,12 +1,13 @@
 const express = require("express");
 const path = require("path");
 const smartsheet = require("smartsheet");
-require("dotenv").config();
 const fs = require("fs");
 const app = express();
 const PORT = 3000;
-
 app.use(express.json());
+require("dotenv").config({
+    path: path.join(__dirname, ".env")
+});
 
 // Serve frontend files
 app.use(express.static(path.join(__dirname, "../frontend")));
@@ -15,28 +16,49 @@ const smartsheetClient = smartsheet.createClient({
     accessToken: process.env.SMARTSHEET_ACCESS_TOKEN
 });
 
-app.get("/api/smartsheet-test", async (req, res) => {
+const serviceRecordSheetId =
+    process.env.SMARTSHEET_SERVICE_RECORD_ID;
+
+const binInventorySheetId =
+    process.env.SMARTSHEET_BIN_INVENTORY_ID;
+
+app.get("/api/service-records-test", async (req, res) => {
     try {
         const sheet = await smartsheetClient.sheets.getSheet({
-            id: process.env.SMARTSHEET_SHEET_ID
+            id: serviceRecordSheetId
         });
-
-        console.log("Connected to:", sheet.name);
 
         res.json({
             success: true,
             name: sheet.name,
             rows: sheet.rows.length,
-            columns: sheet.columns.length
+            columns: sheet.columns.map(col => col.title)
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+});
+
+app.get("/api/bin-inventory-test", async (req, res) => {
+    try {
+        const sheet = await smartsheetClient.sheets.getSheet({
+            id: binInventorySheetId
         });
 
+        res.json({
+            success: true,
+            name: sheet.name,
+            rows: sheet.rows.length,
+            columns: sheet.columns.map(col => col.title)
+        });
     } catch (error) {
-        console.error("SMARTSHEET ERROR:", error);
-
-        res.status(error.statusCode || 500).json({
+        console.error(error);
+        res.status(500).json({
             success: false,
-            statusCode: error.statusCode,
-            errorCode: error.errorCode,
             message: error.message
         });
     }
@@ -46,18 +68,66 @@ app.use("/data", express.static(
     path.join(__dirname, "../../data")
 ));
 
-app.get("/api/bins/:id", (req, res) => {
-    const bin = bins.find(
-        b => b.id === req.params.id.toUpperCase()
-    );
+app.get("/api/bins/:id", async (req, res) => {
+    try {
+        const sheet = await smartsheetClient.sheets.getSheet({
+            id: binInventorySheetId
+        });
 
-    if (!bin) {
-        return res.status(404).json({
-            error: "Bin not found"
+        const columns = {};
+
+        sheet.columns.forEach(col => {
+            columns[col.id] = col.title;
+        });
+
+        const requestedId = req.params.id.toUpperCase();
+
+        let foundBin = null;
+
+        for (const row of sheet.rows) {
+            const record = {};
+
+            row.cells.forEach(cell => {
+                const columnName = columns[cell.columnId];
+                record[columnName] = cell.value ?? "";
+            });
+
+            if (
+                String(record["Bin ID"]).toUpperCase() === requestedId
+            ) {
+                foundBin = {
+                    id: record["Bin ID"],
+                    account: record["Account #"],
+                    building: record["Building / Service Location"],
+                    location: record["Exact Bin Location"],
+                    wasteStream: record["Waste Stream"],
+                    container: record["Container Size"],
+                    pickupFrequency:
+                        record["Current Pickup Frequency / Week"],
+                    serviceDays:
+                        record["Current Service Days"],
+                    active: record["Active"]
+                };
+
+                break;
+            }
+        }
+
+        if (!foundBin) {
+            return res.status(404).json({
+                error: "Bin not found"
+            });
+        }
+
+        res.json(foundBin);
+
+    } catch (error) {
+        console.error("Bin lookup error:", error);
+
+        res.status(500).json({
+            error: "Could not load bin inventory"
         });
     }
-
-    res.json(bin);
 });
 
 const serviceFile = path.join(
@@ -66,6 +136,44 @@ const serviceFile = path.join(
 );
 
 console.log("CSV file being used:", serviceFile);
+
+app.get("/api/service-records", async (req, res) => {
+    try {
+        const sheet = await smartsheetClient.sheets.getSheet({
+            id: serviceRecordSheetId
+        });
+
+        const columns = {};
+
+        sheet.columns.forEach(col => {
+            columns[col.id] = col.title;
+        });
+
+        const records = sheet.rows.map(row => {
+            const record = {};
+
+            row.cells.forEach(cell => {
+                const columnName = columns[cell.columnId];
+
+                if (columnName) {
+                    record[columnName] = cell.value ?? "";
+                }
+            });
+
+            return record;
+        });
+
+        res.json(records);
+
+    } catch (error) {
+        console.error("Service record read error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Could not load service records"
+        });
+    }
+});
 
 app.post("/api/service-records", (req, res) => {
     const record = req.body;
