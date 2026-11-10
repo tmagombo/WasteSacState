@@ -17,9 +17,6 @@
 
 <main class="container">
   <div class="toolbar">
-    <button id="csvBtn" type="button" class="filter-btn">Load CSV</button>
-    <input id="csvFile" type="file" accept=".csv" multiple hidden />
-
     <div class="filter-wrap">
       <button id="filterBtn" type="button" class="filter-btn">Filters ▾</button>
       <div id="filterPanel" class="filter-panel" hidden>
@@ -69,8 +66,8 @@
 </main>
 
 <script>
-  const CSV_URL = "/data/sample-service-records.csv";
-  const BINS_URL = "/data/bin-inventory.csv";
+  const SERVICE_URL = "/api/service-records";
+  const BINS_URL = "/api/bins";
 
   let records = [];
   const sel = { building: new Set(), driver: new Set(), type: new Set() };
@@ -175,42 +172,17 @@
 
     let serviceRows = [], binRows = [];
 
-    function parseCSV(text) {
-      const rows = [];
-      let row = [], cur = "", inQ = false;
-      text = text.replace(/^\uFEFF/, "");
-      for (let i = 0; i < text.length; i++) {
-        const c = text[i];
-        if (inQ) {
-          if (c === '"') {
-            if (text[i + 1] === '"') { cur += '"'; i++; } else inQ = false;
-          } else cur += c;
-        } else if (c === '"') inQ = true;
-        else if (c === ",") { row.push(cur); cur = ""; }
-        else if (c === "\n" || c === "\r") {
-          if (c === "\r" && text[i + 1] === "\n") i++;
-          row.push(cur); cur = "";
-          if (row.some(v => v !== "")) rows.push(row);
-          row = [];
-        } else cur += c;
-      }
-      if (cur !== "" || row.length) { row.push(cur); if (row.some(v => v !== "")) rows.push(row); }
-      return rows;
-    }
-
-    const normKey = h => h.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
-
-    function toObjects(text) {
-      const rows = parseCSV(text);
-      const header = rows.shift().map(normKey);
-      return rows.map(r => Object.fromEntries(header.map((h, i) => [h, (r[i] ?? "").trim()])));
-    }
-
-    const binKey = id => String(id || "").trim().toUpperCase().replace(/^BIN0*(\d+)$/, "BIN$1");
+const binKey = id =>
+    String(id || "")
+        .trim()
+        .toUpperCase()
+        .replace(/^BIN0*(\d+)$/, "BIN$1");
 
     function setRecords(serviceRows, binRows) {
       const bins = {};
-      binRows.forEach(b => bins[binKey(b.bin_id)] = b);
+        binRows.forEach(b => {
+            bins[binKey(b["Bin ID"])] = b;
+        });
 
       records = serviceRows.map(r => {
         const bin = bins[binKey(r.bin_id)] || {};
@@ -224,8 +196,8 @@
           overflow: r.overflow,
           completed: done ? "Yes" : "No",
           damaged: isFlag(r.damaged) ? "Yes" : "No",
-          location: bin.building_service_location || "",
-          bin_type: bin.waste_stream || "",
+          location: bin["Building / Service Location"] || "",
+          bin_type: bin["Waste Stream"] || "",
           note: [r.comments, !done && reason ? "Not serviced - " + reason : ""].filter(Boolean).join(" | "),
           created_at: r.date ? `${r.date}T${r.time || "00:00"}:00` : ""
         };
@@ -239,38 +211,34 @@
       render();
     }
 
-    async function load() {
-      try {
-        const res = await fetch(CSV_URL + "?t=" + Date.now());
-        if (!res.ok) throw new Error("service CSV not found");
-        serviceRows = toObjects(await res.text());
-      } catch (err) {
+async function load() {
+    try {
+        const [serviceResponse, binResponse] = await Promise.all([
+            fetch("/api/service-records"),
+            fetch("/api/bins")
+        ]);
+
+        if (!serviceResponse.ok) {
+            throw new Error("Could not load service records");
+        }
+
+        if (!binResponse.ok) {
+            throw new Error("Could not load bin inventory");
+        }
+
+        serviceRows = await serviceResponse.json();
+        binRows = await binResponse.json();
+
+        setRecords(serviceRows, binRows);
+
+    } catch (error) {
+        console.error("Records page load error:", error);
+
         const el = document.getElementById("empty");
         el.hidden = false;
-        el.textContent = "Could not load the CSV files. Click Load CSV and select both files, or open this page through localhost.";
-        return;
-      }
-      try {
-        const b = await fetch(BINS_URL + "?t=" + Date.now());
-        if (b.ok) binRows = toObjects(await b.text());
-      } catch (e) { /* inventory is optional */ }
-      setRecords(serviceRows, binRows);
+        el.textContent = "Could not load service records.";
     }
-
-    document.getElementById("csvBtn").addEventListener("click", () =>
-      document.getElementById("csvFile").click());
-
-    document.getElementById("csvFile").addEventListener("change", async e => {
-      for (const file of e.target.files) {
-        const rows = toObjects(await file.text());
-        if (!rows.length) continue;
-        if ("waste_stream" in rows[0]) binRows = rows;   // bin-inventory.csv
-        else serviceRows = rows;                          // service records
-      }
-      e.target.value = "";
-      setRecords(serviceRows, binRows);
-    });
-
+}
     load();
 </script>
 </body>

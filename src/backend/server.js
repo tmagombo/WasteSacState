@@ -167,6 +167,44 @@ app.get("/api/service-records", async (req, res) => {
     }
 });
 
+app.get("/api/bins", async (req, res) => {
+    try {
+        const sheet = await smartsheetClient.sheets.getSheet({
+            id: binInventorySheetId
+        });
+
+        const columns = {};
+
+        sheet.columns.forEach(col => {
+            columns[col.id] = col.title;
+        });
+
+        const bins = sheet.rows.map(row => {
+            const record = {};
+
+            row.cells.forEach(cell => {
+                const columnName = columns[cell.columnId];
+
+                if (columnName) {
+                    record[columnName] = cell.value ?? "";
+                }
+            });
+
+            return record;
+        });
+
+        res.json(bins);
+
+    } catch (error) {
+        console.error("Bin inventory read error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Could not load bin inventory"
+        });
+    }
+});
+
 app.post("/api/service-records", async (req, res) => {
     const record = req.body;
 
