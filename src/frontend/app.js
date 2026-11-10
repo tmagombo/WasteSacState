@@ -1,51 +1,33 @@
-
-let bins = [];
-
-fetch("/data/bin-inventory.csv")
-    .then(response => response.text())
-    .then(csvText => {
-        const result = Papa.parse(csvText, {
-            header: true,
-            dynamicTyping: true,
-            skipEmptyLines: true
-        });
-
-        bins = result.data.map(row => ({
-            id: row["Bin ID"],
-            account: row["Account #"],
-            building: row["Building / Service Location"],
-            location: row["Exact Bin Location"],
-            wasteStream: row["Waste Stream"],
-            container: row["Container Size"],
-            pickupFrequency: row["Current Pickup Frequency / Week"],
-            serviceDays: row["Current Service Days"],
-            active: row["Active"]
-        }));
-
-        console.log("Bins loaded:", bins.length);
-    });
-
 let selectedBin = null;
 let serviceRecords = [];
 
-fetch("/data/sample-service-records.csv")
-    .then(response => response.text())
-    .then(csvText => {
+fetch("/api/service-records")
+    .then(async response => {
+        const data = await response.json();
 
-        const result = Papa.parse(csvText, {
-            header: true,
-            dynamicTyping: true,
-            skipEmptyLines: true
-        });
+        if (!response.ok) {
+            throw new Error(
+                data.message || "Could not load service records"
+            );
+        }
 
-        serviceRecords = result.data;
+        return data;
+    })
+    .then(data => {
+        serviceRecords = data;
 
-        console.log(serviceRecords);
+        console.log(
+            "Service records loaded from Smartsheet:",
+            serviceRecords.length
+        );
 
         updateDashboard();
     })
     .catch(error => {
-        console.error("Error loading CSV:", error);
+        console.error(
+            "Error loading service records:",
+            error
+        );
     });
 
 const input = document.getElementById("binIdInput");
@@ -53,24 +35,55 @@ const lookupBtn = document.getElementById("lookupBtn");
 const lookupMessage = document.getElementById("lookupMessage");
 const binInfo = document.getElementById("binInfo");
 
-function loadBin(binId) {
-  const normalized = binId.trim().toUpperCase();
-  selectedBin = bins.find(bin => bin.id === normalized);
+async function loadBin(binId) {
+    const normalized = binId.trim().toUpperCase();
 
-  if (!selectedBin) {
-    binInfo.classList.add("hidden");
-    lookupMessage.textContent = "Bin not found. Try BIN001, BIN002, BIN003, or BIN004.";
-    return;
-  }
+    if (!normalized) {
+        binInfo.classList.add("hidden");
+        lookupMessage.textContent = "Enter a Bin ID.";
+        selectedBin = null;
+        return;
+    }
 
-  document.getElementById("binId").textContent = selectedBin.id;
-  document.getElementById("building").textContent = selectedBin.building;
-  document.getElementById("location").textContent = selectedBin.location || "Not specified";
-  document.getElementById("wasteStream").textContent = selectedBin.wasteStream;
-  document.getElementById("container").textContent = selectedBin.container;
+    try {
+        const response = await fetch(`/api/bins/${encodeURIComponent(normalized)}`);
+        const data = await response.json();
 
-  binInfo.classList.remove("hidden");
-  lookupMessage.textContent = "Bin loaded successfully.";
+        if (!response.ok) {
+            selectedBin = null;
+            binInfo.classList.add("hidden");
+            lookupMessage.textContent = data.error || "Bin not found.";
+            return;
+        }
+
+        selectedBin = data;
+
+        document.getElementById("binId").textContent =
+            selectedBin.id;
+
+        document.getElementById("building").textContent =
+            selectedBin.building;
+
+        document.getElementById("location").textContent =
+            selectedBin.location || "Not specified";
+
+        document.getElementById("wasteStream").textContent =
+            selectedBin.wasteStream;
+
+        document.getElementById("container").textContent =
+            selectedBin.container;
+
+        binInfo.classList.remove("hidden");
+        lookupMessage.textContent = "Bin loaded successfully.";
+
+    } catch (error) {
+        console.error("Bin lookup error:", error);
+
+        selectedBin = null;
+        binInfo.classList.add("hidden");
+        lookupMessage.textContent =
+            "Could not load bin information.";
+    }
 }
 
 lookupBtn.addEventListener("click", () => loadBin(input.value));
@@ -137,7 +150,6 @@ document.getElementById("serviceForm").addEventListener("submit", (event) => {
             "Content-Type": "application/json"
         },
         body: JSON.stringify({
-            service_id: Date.now(),
             bin_id: selectedBin.id,
             driver: record.driver,
             date: new Date().toISOString().split("T")[0],
@@ -162,13 +174,27 @@ document.getElementById("serviceForm").addEventListener("submit", (event) => {
             if (data.success) {
 
                 // Keep the instant dashboard update
-                serviceRecords.push(record);
+                serviceRecords.push({
+                    service_id: data.service_id,
+                    bin_id: selectedBin.id,
+                    driver: record.driver,
+                    fullness: record.fullness,
+                    contamination: record.contamination,
+                    overflow: record.overflow,
+                    service_completed: record.serviceCompleted,
+                    not_serviced_reason: record.notServicedReason,
+                    not_serviced_explanation: record.notServicedExplanation,
+                    damaged: record.damaged,
+                    comments: record.comments
+                });
+
                 updateDashboard();
 
                 document.getElementById("submitMessage").textContent =
                     `Service record saved for ${selectedBin.id}.`;
 
                 event.target.reset();
+                updateServiceFields();
             }
         })
         .catch(error => {

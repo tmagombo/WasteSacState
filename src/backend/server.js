@@ -1,7 +1,6 @@
 const express = require("express");
 const path = require("path");
 const smartsheet = require("smartsheet");
-const fs = require("fs");
 const app = express();
 const PORT = 3000;
 app.use(express.json());
@@ -130,13 +129,6 @@ app.get("/api/bins/:id", async (req, res) => {
     }
 });
 
-const serviceFile = path.join(
-    __dirname,
-    "../../data/sample-service-records.csv"
-);
-
-console.log("CSV file being used:", serviceFile);
-
 app.get("/api/service-records", async (req, res) => {
     try {
         const sheet = await smartsheetClient.sheets.getSheet({
@@ -175,7 +167,7 @@ app.get("/api/service-records", async (req, res) => {
     }
 });
 
-app.post("/api/service-records", (req, res) => {
+app.post("/api/service-records", async (req, res) => {
     const record = req.body;
 
         if (!record || typeof record !== "object" || Array.isArray(record)) {
@@ -256,41 +248,99 @@ app.post("/api/service-records", (req, res) => {
     console.log("New service record:");
     console.log(record);
 
-    const row = [
-        record.service_id,
-        record.bin_id,
-        record.driver,
-        record.date,
-        record.time,
-        record.fullness,
-        record.contamination,
-        record.overflow,
-        record.service_completed,
-        record.not_serviced_reason,
-        record.not_serviced_explanation,
-        record.damaged,
-        record.comments
-    ]
-        .map(value => `"${String(value ?? "").replace(/"/g, '""')}"`)
-        .join(",") + "\n";
+    try {
+        const sheet = await smartsheetClient.sheets.getSheet({
+            id: serviceRecordSheetId
+        });
 
-    fs.appendFile(serviceFile, row, (err) => {
-        if (err) {
-            console.error("Error saving record:", err);
+        const columnIds = {};
 
-            return res.status(500).json({
-                success: false,
-                message: "Could not save service record"
-            });
-        }
+        sheet.columns.forEach(column => {
+            columnIds[column.title] = column.id;
+        });
 
-        console.log("Record saved to CSV");
+        const serviceId = Date.now();
+
+        const newRow = {
+            toBottom: true,
+            cells: [
+                {
+                    columnId: columnIds["service_id"],
+                    value: serviceId
+                },
+                {
+                    columnId: columnIds["bin_id"],
+                    value: record.bin_id
+                },
+                {
+                    columnId: columnIds["driver"],
+                    value: record.driver
+                },
+                {
+                    columnId: columnIds["date"],
+                    value: record.date
+                },
+                {
+                    columnId: columnIds["time"],
+                    value: record.time
+                },
+                {
+                    columnId: columnIds["fullness"],
+                    value: record.fullness
+                },
+                {
+                    columnId: columnIds["contamination"],
+                    value: record.contamination
+                },
+                {
+                    columnId: columnIds["overflow"],
+                    value: record.overflow
+                },
+                {
+                    columnId: columnIds["service_completed"],
+                    value: record.service_completed
+                },
+                {
+                    columnId: columnIds["not_serviced_reason"],
+                    value: record.not_serviced_reason || ""
+                },
+                {
+                    columnId: columnIds["not_serviced_explanation"],
+                    value: record.not_serviced_explanation || ""
+                },
+                {
+                    columnId: columnIds["damaged"],
+                    value: record.damaged
+                },
+                {
+                    columnId: columnIds["comments"],
+                    value: record.comments || ""
+                }
+            ]
+        };
+
+        await smartsheetClient.sheets.addRows({
+            sheetId: serviceRecordSheetId,
+            body: [newRow]
+        });
+
+        console.log("Record saved to Smartsheet");
 
         res.json({
             success: true,
-            message: "Service record saved"
+            message: "Service record saved",
+            service_id: serviceId
         });
-    });
+
+    } catch (error) {
+        console.error("Smartsheet save error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Could not save service record"
+        });
+    }
+
 });
 
 app.listen(PORT, () => {
