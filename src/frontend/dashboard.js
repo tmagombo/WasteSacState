@@ -1,5 +1,53 @@
 let bins = [];
 let serviceRecords = [];
+let dashboardReady = false;
+const streamFilter = document.getElementById("streamFilter");
+const tableSearch = document.getElementById("tableSearch");
+const tableSort = document.getElementById("tableSort");
+const recordsOnly = document.getElementById("recordsOnly");
+const backToCampus = document.getElementById("backToCampus");
+const dashboardControls = [streamFilter, tableSearch, tableSort, recordsOnly,
+    backToCampus, document.getElementById("buildingFilter"), document.getElementById("dateRangeFilter")];
+function setControlsDisabled(disabled) {
+    dashboardControls.forEach(control => { control.disabled = disabled; });
+}
+function resetTableControls() {
+    const buildingView = buildingFilter.value !== "";
+    tableSearch.value = "";
+    tableSearch.placeholder = buildingView ? "Search bin IDs or locations" : "Search buildings";
+    tableSort.replaceChildren(
+        new Option(buildingView ? "Bin ID: low to high" : "Building: A–Z", "asc"),
+        new Option(buildingView ? "Bin ID: high to low" : "Building: Z–A", "desc"),
+        new Option("Most incomplete services", "incomplete")
+    );
+    backToCampus.hidden = !buildingView;
+}
+function selectBuilding(building) {
+    buildingFilter.value = building;
+    resetTableControls();
+    updateSummary();
+}
+function filterAndSortRows(rows, key) {
+    const query = tableSearch.value.trim().toLowerCase();
+    return rows.filter(item =>
+        (!recordsOnly.checked || item.records.length > 0) &&
+        `${item[key]} ${item.location || ""}`.toLowerCase().includes(query)
+    ).sort((a, b) => {
+        const natural = a[key].localeCompare(b[key], undefined, { numeric: true });
+        if (tableSort.value === "incomplete") {
+            return b.records.filter(isIncomplete).length - a.records.filter(isIncomplete).length || natural;
+        }
+        return tableSort.value === "desc" ? -natural : natural;
+    });
+}
+function showTableResults(shown, total, columns) {
+    document.getElementById("tableResults").textContent = `Showing ${shown} of ${total} ${buildingFilter.value ? "bins" : "buildings"}.`;
+    if (shown === 0) {
+        const row = document.createElement("tr");
+        addCell(row, "No matches. Try changing the filters, search, or records-only option.").colSpan = columns;
+        document.getElementById("overviewTableBody").appendChild(row);
+    }
+}
 
 const buildingFilter = document.getElementById("buildingFilter")
 const dateRangeFilter = document.getElementById("dateRangeFilter");
@@ -13,7 +61,7 @@ async function loadCSV(url) {
         throw new Error(`Could not load ${url}: ${response.status}`);
     }
 
-    const csvText = await response.text();
+    const csvText = (await response.text()).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
     const result = Papa.parse(csvText, {
         header: true,
         skipEmptyLines: "greedy",
@@ -44,7 +92,8 @@ function populateBuildings() {
 //load dashboard
 async function loadDashboard() {
     dashboardMessage.textContent = "Loading dashboard data...";
-    buildingFilter.disabled = true;
+    dashboardReady = false;
+    setControlsDisabled(true);
 
     try {
         const [binRows, serviceRows] = await Promise.all([
@@ -55,7 +104,7 @@ async function loadDashboard() {
         bins = binRows.map(row => ({
             id: String(row["Bin ID"] ?? "").trim().toUpperCase(),
             building: String(row["Building / Service Location"] ?? "").trim(),
-            location: String(row["Bin Location"] ?? "").trim(),
+            location: String(row["Exact Bin Location"] ?? row["Bin Location"] ?? "").trim(),
             wasteStream: String(row["Waste Stream"] ?? "").trim(),
             container: String(row["Container Size"] ?? "").trim(),
             active: String(row["Active"] ?? "").trim().toLowerCase() === "yes"
@@ -66,7 +115,13 @@ async function loadDashboard() {
 
         dashboardMessage.textContent = `Loaded ${bins.length} bins and ${serviceRecords.length} service records.`;
 
-        buildingFilter.disabled = false;
+        const streams = [...new Set(bins.map(bin => bin.wasteStream).filter(Boolean))]
+            .sort((a, b) => a.localeCompare(b));
+        streamFilter.replaceChildren(new Option("All streams", ""));
+        streams.forEach(stream => streamFilter.add(new Option(stream, stream)));
+        resetTableControls();
+        dashboardReady = true;
+        setControlsDisabled(false);
         updateSummary();
     }
 
@@ -219,22 +274,17 @@ function updateOverviewTable(matchingBins, matchingRecords) {
             "Details"
         ]);
 
-        const buildings = [...new Set(
-            bins.map(bin => bin.building).filter(Boolean)
-        )].sort((a, b) => a.localeCompare(b));
-
-        for (const building of buildings) {
-            const buildingBins = bins.filter(bin =>
-                bin.building === building
-            );
-
-            const binIds = new Set(
-                buildingBins.map(bin => bin.id)
-            );
-
-            const buildingRecords = matchingRecords.filter(record =>
-                binIds.has(getRecordBinId(record))
-            );
+        const buildings = [...new Set(matchingBins.map(bin => bin.building).filter(Boolean))];
+        const entries = buildings.map(building => {
+            const buildingBins = matchingBins.filter(bin => bin.building === building);
+            const ids = new Set(buildingBins.map(bin => bin.id));
+            return { building, bins: buildingBins, records: matchingRecords.filter(record => ids.has(getRecordBinId(record))) };
+        });
+        const visible = filterAndSortRows(entries, "building");
+        for (const entry of visible) {
+            const building = entry.building;
+            const buildingBins = entry.bins;
+            const buildingRecords = entry.records;
 
             const row = document.createElement("tr");
 
@@ -256,14 +306,14 @@ function updateOverviewTable(matchingBins, matchingRecords) {
             );
 
             button.addEventListener("click", () => {
-                buildingFilter.value = building;
-                updateSummary();
+                selectBuilding(building);
             });
 
             actionCell.appendChild(button);
             body.appendChild(row);
         }
 
+        showTableResults(visible.length, entries.length, 5);
         // Explain any difference between campus and building totals.
         const attributedIds = new Set(
             bins.filter(bin => bin.building).map(bin => bin.id)
@@ -291,9 +341,10 @@ function updateOverviewTable(matchingBins, matchingRecords) {
             "Incomplete Services"
         ]);
 
-        const sortedBins = [...matchingBins].sort((a, b) =>
-            a.id.localeCompare(b.id, undefined, { numeric: true })
-        );
+        const entries = matchingBins.map(bin => ({
+            ...bin, records: matchingRecords.filter(record => getRecordBinId(record) === bin.id)
+        }));
+        const sortedBins = filterAndSortRows(entries, "id");
 
         for (const bin of sortedBins) {
             const binRecords = matchingRecords.filter(record =>
@@ -312,6 +363,7 @@ function updateOverviewTable(matchingBins, matchingRecords) {
             body.appendChild(row);
         }
 
+        showTableResults(sortedBins.length, entries.length, 4);
         message.textContent =
             "Average fullness and incomplete services reflect the selected " +
             "date range. Last Completed uses all available history.";
@@ -319,11 +371,15 @@ function updateOverviewTable(matchingBins, matchingRecords) {
 }
 
 function updateSummary() {
+    if (!dashboardReady) return;
     const selectedBuilding = buildingFilter.value;
     const selectedRange = dateRangeFilter.value;
 
     //empty building selection = whole campus
-    const matchingBins = bins.filter(bin => selectedBuilding === "" || bin.building === selectedBuilding);
+    const matchingBins = bins.filter(bin =>
+        (selectedBuilding === "" || bin.building === selectedBuilding) &&
+        (streamFilter.value === "" || bin.wasteStream === streamFilter.value)
+    );
 
     const matchingBinIds = new Set(matchingBins.map(bin => bin.id));
 
@@ -342,7 +398,7 @@ function updateSummary() {
 
         //campus totals include records even if their bin is missing from inventory
         //a building view needs a matching bin
-        if (selectedBuilding !== "" && !matchingBinIds.has(binId)) {
+        if ((selectedBuilding !== "" || streamFilter.value !== "") && !matchingBinIds.has(binId)) {
             return false;
         }
 
@@ -383,7 +439,9 @@ function updateSummary() {
     document.getElementById("binCount").textContent = matchingBins.length;
     document.getElementById("averageFullness").textContent = averageFullness;
     document.getElementById("completedCount").textContent = completed;
-    document.getElementById("incompleteCount").textContent = incomplete;
+    const incompleteCount = document.getElementById("incompleteCount");
+    incompleteCount.textContent = incomplete;
+    incompleteCount.closest(".stat").classList.toggle("has-incomplete", incomplete > 0);
     document.getElementById("overviewTitle").textContent = 
         selectedBuilding ? `${selectedBuilding} Overview` : "Campus Overview";
     dashboardMessage.textContent =
@@ -392,6 +450,11 @@ function updateSummary() {
     updateOverviewTable(matchingBins, matchingRecords);
 }
 
-buildingFilter.addEventListener("change", updateSummary);
+buildingFilter.addEventListener("change", () => selectBuilding(buildingFilter.value));
+streamFilter.addEventListener("change", updateSummary);
+tableSearch.addEventListener("input", updateSummary);
+tableSort.addEventListener("change", updateSummary);
+recordsOnly.addEventListener("change", updateSummary);
+backToCampus.addEventListener("click", () => selectBuilding(""));
 dateRangeFilter.addEventListener("change", updateSummary);
 loadDashboard();

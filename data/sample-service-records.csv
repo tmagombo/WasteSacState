@@ -19,3 +19,7 @@ service_id,bin_id,driver,date,time,fullness,contamination,overflow,service_compl
 "1791614844719","BIN0002","Wen Yu","2026-10-10","23:47","75","No","No","Yes","","","No",""
 "1791619117186","BIN0003","Wen Yu test 1","2026-10-10","00:58","75","No","Yes","Yes","","","No",""
 "1792713127214","BIN0001","SP3 test1","2026-10-22","16:52","100","No","No","Yes","","","No",""
+"1793867185850","BIN0001","Sp4 test1","2026-11-05","00:26","75","No","Yes","Yes","","","No",""
+"1793867205088","BIN0002","Sp4 test2","2026-11-05","00:26","100","No","No","Yes","","","No",""
+"1793867232555","BIN0003","Sp4 test3","2026-11-05","00:27","100","Yes","Yes","No","overflowing","","No",""
+"1793867267601","BIN0004","Sp4 test4","2026-11-05","00:27","50","No","No","No","other","Other explanation test","No",""

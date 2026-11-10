@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="style.css" />
 </head>
 
-<body>
+<body class="dashboard-page">
     <header class="topbar">
         <div>
             <h1>WasteSacState</h1>
@@ -50,6 +50,10 @@
                         <option value="all">All time</option>
                     </select>
                 </label>
+                <label>
+                    Waste Stream
+                    <select id="streamFilter"><option value ="">All Streams</option></select>
+                </label>
             </div>
 
             <p id="dashboardMessage" class="message" role="status">
@@ -58,39 +62,54 @@
         </section>
 
         <section class="card">
-            <h2>Summary</h2>
+            <div class="dashboard-section-heading">
+                <h2 id="summaryTitle">Collection Summary</h2>
+                <a href="graphs.html" class="dashboard-graphs-link">View detailed graphs</a>
+            </div>
 
             <div class="stats">
                 <div class="stat">
-                    <span id="binCount">-</span>
                     <small>Bins in Inventory</small>
+                    <span id="binCount">-</span>
+                    <p>Across the selected location</p>
                 </div>
 
                 <div class="stat">
-                    <span id="averageFullness">-</span>
                     <small>Average Fullness</small>
+                    <span id="averageFullness">-</span>
+                    <p>Reported before collection</p>
                 </div>
 
                 <div class="stat">
-                    <span id="completedCount">-</span>
                     <small>Completed Services</small>
+                    <span id="completedCount">-</span>
+                    <p>Within the selected date range</p>
                 </div>
 
-                <div class="stat">
-                    <span id="incompleteCount">-</span>
+                <div class="stat stat-incomplete">
                     <small>Incomplete Services</small>
+                    <span id="incompleteCount">-</span>
+                    <p>Within the selected date range</p>
                 </div>
             </div>
-
-            <p class="muted">
-                Service counts and average fullness reflect the selected date range.
-                Fullness is reported before collection.
-            </p>
         </section>
 
         <section class="card">
             <h2 id="tableTitle">Buildings on Campus</h2>
+            <button id="backToCampus" type="button" hidden>← All buildings</button>
+            <div class="dashboard-table-tools">
+                <label>Search this table
+                    <input id="tableSearch" type="search" placeholder="Search buildings" />
+                </label>
+                <label>Sort by
+                    <select id="tableSort"></select>
+                </label>
+                <label class="dashboard-check">
+                    <input id="recordsOnly" type="checkbox" /> Only show locations with records
+                </label>
+            </div>
 
+            <p id="tableResults" class="muted" role="status"></p>
             <div class="table-wrap">
                 <table>
                     <thead id="overviewTableHead">
@@ -111,7 +130,7 @@
             </p>
         </section>
     </main>
-    
+
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
 <script src="dashboard.js"></script>
 
