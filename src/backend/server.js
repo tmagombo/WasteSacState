@@ -103,6 +103,8 @@ function csvEscape(value) {
     return `"${String(value ?? "").replace(/"/g, '""')}"`;
 }
 
+console.log("CSV file being used:", serviceFile);
+
 app.post("/api/service-records", (req, res) => {
     const record = req.body;
 
