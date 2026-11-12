@@ -8,8 +8,11 @@ require("dotenv").config({
     path: path.join(__dirname, ".env")
 });
 
-// Serve frontend files
-app.use(express.static(path.join(__dirname, "../frontend")));
+// Keep these paths consistent with the folder layout used by your current server.
+const frontendDirectory = path.join(__dirname, "../frontend");
+console.log("Server folder:", __dirname);
+console.log("Frontend folder:", frontendDirectory);
+console.log("Frontend folder exists:", fs.existsSync(frontendDirectory));
 
 const smartsheetClient = smartsheet.createClient({
     accessToken: process.env.SMARTSHEET_ACCESS_TOKEN
@@ -208,51 +211,37 @@ app.get("/api/bins", async (req, res) => {
 app.post("/api/service-records", async (req, res) => {
     const record = req.body;
 
-        if (!record || typeof record !== "object" || Array.isArray(record)) {
-        return res.status(400).json({
-            success: false,
-            message: "Invalid form data."
-        });
+    if (!record || typeof record !== "object" || Array.isArray(record)) {
+        return res.status(400).json({ success: false, message: "Invalid form data." });
+    }
+
+    const binId = String(record.bin_id || "").trim().toUpperCase();
+    const bin = bins.find(item => item.id === binId);
+    if (!bin) {
+        return res.status(400).json({ success: false, message: "Please select a valid bin." });
     }
 
     if (typeof record.driver !== "string" || record.driver.trim() === "") {
-        return res.status(400).json({
-            success: false,
-            message: "Please enter a valid driver name."
-        });
+        return res.status(400).json({ success: false, message: "Please enter a valid driver name." });
     }
 
-    if (![0, 25, 50, 75, 100].includes(record.fullness)) {
-        return res.status(400).json({
-            success: false,
-            message: "Please select a valid fullness."
-        });
+    if (![0, 25, 50, 75, 100].includes(Number(record.fullness))) {
+        return res.status(400).json({ success: false, message: "Please select a valid fullness." });
     }
 
-    if (record.contamination !== "Yes" && record.contamination !== "No") {
-        return res.status(400).json({
-            success: false,
-            message: "Please select Yes or No for contamination."
-        });
-    }
-    if (record.overflow !== "Yes" && record.overflow !== "No") {
-        return res.status(400).json({
-            success: false,
-            message: "Please select Yes or No for overflow."
-        });
+    for (const field of ["contamination", "overflow", "damaged"]) {
+        if (record[field] !== "Yes" && record[field] !== "No") {
+            return res.status(400).json({
+                success: false,
+                message: `Please select Yes or No for ${field}.`
+            });
+        }
     }
 
     if (record.service_completed !== "Yes" && record.service_completed !== "No") {
         return res.status(400).json({
             success: false,
             message: "Please select whether the service was completed."
-        });
-    }
-
-    if (record.damaged !== "Yes" && record.damaged !== "No") {
-        return res.status(400).json({
-            success: false,
-            message: "Please select Yes or No for damage."
         });
     }
 
@@ -265,21 +254,24 @@ app.post("/api/service-records", async (req, res) => {
             });
         }
 
-        if (record.not_serviced_reason === "other") {
-            if (typeof record.not_serviced_explanation !== "string" ||
-                record.not_serviced_explanation.trim() === "") {
-                return res.status(400).json({
-                    success: false,
-                    message: "Please explain why the service was not completed."
-                });
-            }
+        if (record.not_serviced_reason === "other" &&
+            (typeof record.not_serviced_explanation !== "string" ||
+                record.not_serviced_explanation.trim() === "")) {
+            return res.status(400).json({
+                success: false,
+                message: "Please explain why the service was not completed."
+            });
         }
     }
 
     if (record.comments !== undefined && typeof record.comments !== "string") {
-        return res.status(400).json({
+        return res.status(400).json({ success: false, message: "Comments must be text." });
+    }
+
+    if (!fs.existsSync(serviceFile)) {
+        return res.status(500).json({
             success: false,
-            message: "Comments must be text."
+            message: "The service-record CSV file could not be found."
         });
     }
 

@@ -55,7 +55,11 @@ const dashboardMessage = document.getElementById("dashboardMessage")
 
 //fetch CSV file and convert rows to objects
 async function loadCSV(url) {
+<<<<<<< HEAD
+    const response = await fetch(url, { cache: "no-store" });
+=======
     const response = await fetch(url, {cache: "no-store"});
+>>>>>>> 0a6460e7f68c0d0179f3c474adc992fdf90f8830
 
     if (!response.ok) {
         throw new Error(`Could not load ${url}: ${response.status}`);
@@ -80,7 +84,11 @@ async function loadCSV(url) {
 function populateBuildings() {
     const buildings = [...new Set(
         bins.map(bin => bin.building).filter(Boolean)
+<<<<<<< HEAD
+    )].sort((a, b) => a.localeCompare(b));
+=======
     )].sort((a,b) => a.localeCompare(b));
+>>>>>>> 0a6460e7f68c0d0179f3c474adc992fdf90f8830
 
     buildingFilter.replaceChildren(new Option("WHOLE CAMPUS", ""));
 
@@ -387,7 +395,11 @@ function updateSummary() {
 
     const now = new Date();
     const cutoff = new Date(now);
+<<<<<<< HEAD
+    cutoff.setHours(0, 0, 0, 0);
+=======
     cutoff.setHours(0,0,0,0);
+>>>>>>> 0a6460e7f68c0d0179f3c474adc992fdf90f8830
 
     if (selectedRange !== "all") {
         cutoff.setDate(cutoff.getDate() - (Number(selectedRange) - 1));
@@ -431,9 +443,15 @@ function updateSummary() {
             Number.isFinite(value) && value >= 0 && value <= 100
         );
 
+<<<<<<< HEAD
+    const averageFullness = fullnessValues.length > 0 ? Math.round(
+        fullnessValues.reduce((sum, value) => sum + value, 0) / fullnessValues.length
+    ) + "%"
+=======
         const averageFullness = fullnessValues.length > 0 ? Math.round (
             fullnessValues.reduce((sum, value) => sum + value, 0) / fullnessValues.length
         ) + "%"
+>>>>>>> 0a6460e7f68c0d0179f3c474adc992fdf90f8830
         : "No data";
 
     document.getElementById("binCount").textContent = matchingBins.length;
@@ -442,7 +460,11 @@ function updateSummary() {
     const incompleteCount = document.getElementById("incompleteCount");
     incompleteCount.textContent = incomplete;
     incompleteCount.closest(".stat").classList.toggle("has-incomplete", incomplete > 0);
+<<<<<<< HEAD
+    document.getElementById("overviewTitle").textContent =
+=======
     document.getElementById("overviewTitle").textContent = 
+>>>>>>> 0a6460e7f68c0d0179f3c474adc992fdf90f8830
         selectedBuilding ? `${selectedBuilding} Overview` : "Campus Overview";
     dashboardMessage.textContent =
         `Sample data: ${matchingRecords.length} service records in this selection.`;

@@ -16,6 +16,6 @@
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
-    "eslint": "^10.11.0"
+    "eslint": "^9.39.5"
   }
 }
