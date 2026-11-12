@@ -50,104 +50,19 @@
   <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
 
   <script>
-    // CSV file paths
-    const csvPath = "/data/sample-service-records.csv";
-    const BINS_URL = "/data/bin-inventory.csv";
+    // API endpoints
+    const SERVICE_URL = "/api/service-records";
+    const BINS_URL = "/api/bins";
 
     let fullnessChartInstance = null;
     let pieChartInstance = null;
 
-    // Parse CSV, including quoted values and escaped quotes.
-    function parseCSV(text) {
-      const rows = [];
-      let row = [];
-      let cur = "";
-      let inQ = false;
-
-      text = text.replace(/^\uFEFF/, "");
-
-      for (let i = 0; i < text.length; i++) {
-        const c = text[i];
-
-        if (inQ) {
-          if (c === '"') {
-            if (text[i + 1] === '"') {
-              cur += '"';
-              i++;
-            } else {
-              inQ = false;
-            }
-          } else {
-            cur += c;
-          }
-        } else if (c === '"') {
-          inQ = true;
-        } else if (c === ",") {
-          row.push(cur);
-          cur = "";
-        } else if (c === "\n" || c === "\r") {
-          if (c === "\r" && text[i + 1] === "\n") {
-            i++;
-          }
-
-          row.push(cur);
-          cur = "";
-
-          if (row.some(v => v.trim() !== "")) {
-            rows.push(row);
-          }
-
-          row = [];
-        } else {
-          cur += c;
-        }
-      }
-
-      if (cur !== "" || row.length) {
-        row.push(cur);
-
-        if (row.some(v => v.trim() !== "")) {
-          rows.push(row);
-        }
-      }
-
-      return rows;
-    }
-
-    const normKey = h =>
-      h.trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "_")
-        .replace(/^_|_$/g, "");
-
-    function toObjects(text) {
-      const rows = parseCSV(text);
-
-      if (!rows.length) return [];
-
-      const header = rows.shift().map(normKey);
-
-      return rows.map(r =>
-        Object.fromEntries(
-          header.map((h, i) => [h, (r[i] ?? "").trim()])
-        )
-      );
-    }
-
-    function findColumn(rows, candidates) {
-      if (!rows.length) return null;
-
-      const headers = Object.keys(rows[0]);
-      const normalizedCandidates = candidates.map(normKey);
-
-      return headers.find(h =>
-        normalizedCandidates.includes(h)
-      ) || null;
-    }
-
-    function normalizeId(value) {
-      return String(value ?? "").trim().toLowerCase();
-    }
+function normalizeId(value) {
+    return String(value ?? "")
+        .trim()
+        .toUpperCase()
+        .replace(/^BIN0*(\d+)$/, "BIN$1");
+}
 
     // Accept numeric fullness values such as 75, 75%, or 0.75.
     // Values remain in the same units as the CSV.
@@ -181,30 +96,25 @@
 
     async function loadAndRender() {
       try {
-        const [serviceResponse, inventoryResponse] = await Promise.all([
-          fetch(csvPath),
-          fetch(BINS_URL)
-        ]);
+          const [serviceResponse, inventoryResponse] = await Promise.all([
+              fetch(SERVICE_URL),
+              fetch(BINS_URL)
+          ]);
 
-        if (!serviceResponse.ok) {
-          throw new Error(
-            `Could not load service records (${serviceResponse.status}).`
-          );
-        }
+          if (!serviceResponse.ok) {
+              throw new Error(
+                  `Could not load service records (${serviceResponse.status}).`
+              );
+          }
 
-        if (!inventoryResponse.ok) {
-          throw new Error(
-            `Could not load bin inventory (${inventoryResponse.status}).`
-          );
-        }
+          if (!inventoryResponse.ok) {
+              throw new Error(
+                  `Could not load bin inventory (${inventoryResponse.status}).`
+              );
+          }
 
-        const [serviceText, inventoryText] = await Promise.all([
-          serviceResponse.text(),
-          inventoryResponse.text()
-        ]);
-
-        const serviceRows = toObjects(serviceText);
-        const inventoryRows = toObjects(inventoryText);
+          const serviceRows = await serviceResponse.json();
+          const inventoryRows = await inventoryResponse.json();
 
         if (!serviceRows.length || !inventoryRows.length) {
           throw new Error(
@@ -216,78 +126,11 @@
         // 1. Identify bin ID columns and waste-stream column.
         // ----------------------------------------------------
 
-        const serviceBinCol = findColumn(serviceRows, [
-          "bin_id",
-          "bin_number",
-          "bin_no",
-          "bin_code",
-          "asset_id",
-          "container_id"
-        ]);
-
-        const inventoryBinCol = findColumn(inventoryRows, [
-          "bin_id",
-          "bin_number",
-          "bin_no",
-          "bin_code",
-          "asset_id",
-          "container_id"
-        ]);
-
-        const wasteStreamCol = findColumn(inventoryRows, [
-          "waste_stream",
-          "waste_stream_type",
-          "waste_type",
-          "stream",
-          "material_type",
-          "waste_category"
-        ]);
-
-          const inventoryLocationCol = findColumn(inventoryRows, [
-              "building_service_location",
-              "exact_bin_location",
-              "bin_location",
-              "location"
-          ]);
-
-        // Common column names for bin fullness measurements.
-        const fullnessCol = findColumn(serviceRows, [
-          "fullness",
-          "fullness_percentage",
-          "fullness_percent",
-          "fill_level",
-          "fill_percentage",
-          "fill_percent",
-          "fill_level_percentage",
-          "percent_full",
-          "percentage_full",
-          "bin_fullness",
-          "bin_fullness_percentage",
-          "bin_fill_level",
-          "bin_fill_percentage",
-          "fill",
-          "fullness_pct",
-          "fill_pct"
-        ]);
-
-        if (!serviceBinCol || !inventoryBinCol || !wasteStreamCol) {
-          throw new Error(
-            "Could not identify the bin ID or waste-stream columns. " +
-            "Service columns: " +
-            Object.keys(serviceRows[0]).join(", ") +
-            ". Inventory columns: " +
-            Object.keys(inventoryRows[0]).join(", ")
-          );
-        }
-
-        if (!fullnessCol) {
-          throw new Error(
-            "Could not find a bin fullness column in the service records. " +
-            "Available service columns: " +
-            Object.keys(serviceRows[0]).join(", ") +
-            ". Add your fullness column name to the fullnessCol candidates."
-          );
-        }
+          const serviceBinCol = "bin_id";
+          const inventoryBinCol = "Bin ID";
+          const wasteStreamCol = "Waste Stream";
+          const inventoryLocationCol = "Building / Service Location";
+          const fullnessCol = "fullness";
 
         // ----------------------------------------------------
         // 2. Match inventory bins to their waste streams.
