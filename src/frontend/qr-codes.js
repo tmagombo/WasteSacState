@@ -10,28 +10,34 @@ defaultFormUrl.search = "";
 defaultFormUrl.hash = "";
 baseUrlInput.value = defaultFormUrl.href;
 
-fetch("/data/bin-inventory.csv")
-    .then(response => {
-        if (!response.ok) throw new Error(`Inventory request failed (${response.status})`);
-        return response.text();
-    })
-    .then(csvText => {
-        const parsed = Papa.parse(csvText, {
-            header: true,
-            skipEmptyLines: true
-        });
+fetch("/api/bins")
+    .then(async response => {
+        const data = await response.json();
 
-        allBins = parsed.data.filter(row =>
-            row["Bin ID"] && String(row["Active"]).trim().toLowerCase() === "yes"
+        if (!response.ok) {
+            throw new Error(
+                data.message || `Inventory request failed (${response.status})`
+            );
+        }
+
+        return data;
+    })
+    .then(data => {
+        allBins = data.filter(row =>
+            row["Bin ID"] &&
+            String(row["Active"]).trim().toLowerCase() === "yes"
         );
 
-        statusMessage.textContent = `Loaded ${allBins.length} active bins.`;
+        statusMessage.textContent =
+            `Loaded ${allBins.length} active bins.`;
+
         renderQrCodes();
     })
     .catch(error => {
-        console.error(error);
+        console.error("Bin inventory load error:", error);
+
         statusMessage.textContent =
-            "Could not load bin-inventory.csv. Make sure the server is running and the CSV is in the data folder.";
+            "Could not load bin inventory from Smartsheet.";
     });
 
 function makeBinUrl(binId) {

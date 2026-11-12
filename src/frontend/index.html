@@ -1,161 +1,164 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>WasteSacState</title>
-    <link rel="stylesheet" href="style.css" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WasteSacState</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-    <header class="topbar">
-        <div>
-            <h1>WasteSacState</h1>
-            <p>Waste Collection Service Form</p>
+  <header class="topbar">
+    <div>
+      <h1>WasteSacState</h1>
+      <p>Waste Collection Service Form</p>
+    </div>
+    <nav class="topnav">
+      <a href="graphs.html">Graphs</a>
+      <a href="records.html">Records</a>
+      <a href="about.html">About</a>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="qr-codes.html">QR Codes</a>
+    </nav>
+    <span class="badge">Sacramento State</span>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h2>Bin Information</h2>
+      <p class="muted">Enter or scan a Bin ID to load the bin's fixed information.</p>
+
+      <div class="lookup-row">
+        <input id="binIdInput" type="text" placeholder="Example: BIN001" />
+        <button id="lookupBtn">Load Bin</button>
+      </div>
+
+      <div id="binInfo" class="bin-info hidden">
+        <div><strong>Bin ID:</strong> <span id="binId"></span></div>
+        <div><strong>Building:</strong> <span id="building"></span></div>
+        <div><strong>Location:</strong> <span id="location"></span></div>
+        <div><strong>Waste Stream:</strong> <span id="wasteStream"></span></div>
+        <div><strong>Container:</strong> <span id="container"></span></div>
+      </div>
+
+      <p id="lookupMessage" class="message"></p>
+    </section>
+
+    <section class="card">
+      <h2>Service Record</h2>
+      <form id="serviceForm">
+        <label>
+          Driver / Employee
+          <input id="driver" type="text" required placeholder="Enter name" />
+        </label>
+
+        <label>
+          Fullness Before Collection
+          <select id="fullness" required>
+            <option value="">Select fullness</option>
+            <option>0%</option>
+            <option>25%</option>
+            <option>50%</option>
+            <option>75%</option>
+            <option>100%</option>
+          </select>
+        </label>
+
+        <label>
+          Contamination Observed
+          <select id="contamination" required>
+            <option value="">Select</option>
+            <option>No</option>
+            <option>Yes</option>
+          </select>
+        </label>
+
+        <label>
+          Overflow / Material Outside Bin
+          <select id="overflow" required>
+            <option value="">Select</option>
+            <option>No</option>
+            <option>Yes</option>
+          </select>
+        </label>
+
+        <label>
+          Service Completed
+          <select id="serviceCompleted" required>
+            <option value="">Select</option>
+            <option>Yes</option>
+            <option>No</option>
+          </select>
+        </label>
+
+        <div id="serviceIncomplete" class="servicefollowup" hidden>
+          <label>
+            Why was the service not completed?
+              <select id="serviceIncompleteReason" disabled>
+                <option value="">Select a reason</option>
+                <option value="overflowing">Overflowing (too full to lift)</option>
+                <option value="blocked">Blocked</option>
+                <option value="locked">Locked</option>
+                <option value="contaminated">Contaminated</option>
+                <option value="other">Other</option>
+              </select>
+          </label>
+
+          <div id="serviceIncompleteExplanation" hidden>
+            <label>
+              Please explain what happened
+              <textarea
+                id="driverExplanation"
+                rows="3"
+                placeholder="Let us know why the bin was unable to be collected"
+                disabled
+                ></textarea>
+            </label>
+          </div>
         </div>
-        <nav class="topnav">
-            <a href="graphs.html">Graphs</a>
-            <a href="records.html">Records</a>
-            <a href="about.html">About</a>
-            <a href="dashboard.html">Dashboard</a>
-            <a href="qr-codes.html">QR Codes</a>
-        </nav>
-        <span class="badge">Sacramento State</span>
-    </header>
 
-    <main class="container">
-        <section class="card">
-            <h2>Bin Information</h2>
-            <p class="muted">Enter or scan a Bin ID to load the bin's fixed information.</p>
+        <label>
+          Damaged Bin / Maintenance Issue
+          <select id="damaged" required>
+            <option value="">Select</option>
+            <option>No</option>
+            <option>Yes</option>
+          </select>
+        </label>
 
-            <div class="lookup-row">
-                <input id="binIdInput" type="text" placeholder="Example: BIN0001" />
-                <button id="lookupBtn" type="button">Load Bin</button>
-            </div>
+        <label>
+          Comments
+          <textarea id="comments" rows="4" placeholder="Optional notes"></textarea>
+        </label>
 
-            <div id="binInfo" class="bin-info hidden">
-                <div><strong>Bin ID:</strong> <span id="binId"></span></div>
-                <div><strong>Building:</strong> <span id="building"></span></div>
-                <div><strong>Location:</strong> <span id="location"></span></div>
-                <div><strong>Waste Stream:</strong> <span id="wasteStream"></span></div>
-                <div><strong>Container:</strong> <span id="container"></span></div>
-            </div>
+        <button type="submit" class="submit-btn">Submit Service Record</button>
+      </form>
 
-            <p id="lookupMessage" class="message"></p>
-        </section>
+      <p id="submitMessage" class="message success"></p>
+    </section>
 
-        <section class="card">
-            <h2>Service Record</h2>
-            <form id="serviceForm">
-                <label>
-                    Driver / Employee
-                    <input id="driver" type="text" required placeholder="Enter name" />
-                </label>
-
-                <label>
-                    Fullness Before Collection
-                    <select id="fullness" required>
-                        <option value="">Select fullness</option>
-                        <option>0%</option>
-                        <option>25%</option>
-                        <option>50%</option>
-                        <option>75%</option>
-                        <option>100%</option>
-                    </select>
-                </label>
-
-                <label>
-                    Contamination Observed
-                    <select id="contamination" required>
-                        <option value="">Select</option>
-                        <option>No</option>
-                        <option>Yes</option>
-                    </select>
-                </label>
-
-                <label>
-                    Overflow / Material Outside Bin
-                    <select id="overflow" required>
-                        <option value="">Select</option>
-                        <option>No</option>
-                        <option>Yes</option>
-                    </select>
-                </label>
-
-                <label>
-                    Service Completed
-                    <select id="serviceCompleted" required>
-                        <option value="">Select</option>
-                        <option>Yes</option>
-                        <option>No</option>
-                    </select>
-                </label>
-
-                <div id="serviceIncomplete" class="servicefollowup" hidden>
-                    <label>
-                        Why was the service not completed?
-                        <select id="serviceIncompleteReason" disabled>
-                            <option value="">Select a reason</option>
-                            <option value="overflowing">Overflowing (too full to lift)</option>
-                            <option value="blocked">Blocked</option>
-                            <option value="locked">Locked</option>
-                            <option value="contaminated">Contaminated</option>
-                            <option value="other">Other</option>
-                        </select>
-                    </label>
-
-                    <div id="serviceIncompleteExplanation" hidden>
-                        <label>
-                            Please explain what happened
-                            <textarea id="driverExplanation" rows="3"
-                                      placeholder="Let us know why the bin was unable to be collected"
-                                      disabled></textarea>
-                        </label>
-                    </div>
-                </div>
-
-                <label>
-                    Damaged Bin / Maintenance Issue
-                    <select id="damaged" required>
-                        <option value="">Select</option>
-                        <option>No</option>
-                        <option>Yes</option>
-                    </select>
-                </label>
-
-                <label>
-                    Comments
-                    <textarea id="comments" rows="4" placeholder="Optional notes"></textarea>
-                </label>
-
-                <button type="submit" class="submit-btn">Submit Service Record</button>
-            </form>
-
-            <p id="submitMessage" class="message success"></p>
-        </section>
-
-        <section class="card">
-            <h2>Demo Dashboard</h2>
-            <div class="stats">
-                <div class="stat">
-                    <span id="pickupCount">0</span>
-                    <small>Total Pickups</small>
-                </div>
-                <div class="stat">
-                    <span id="avgFullness">0%</span>
-                    <small>Average Fullness</small>
-                </div>
-                <div class="stat">
-                    <span id="overflowCount">0</span>
-                    <small>Overflow Reports</small>
-                </div>
-                <div class="stat">
-                    <span id="contaminationCount">0</span>
-                    <small>Contamination Reports</small>
-                </div>
-            </div>
-        </section>
-    </main>
-    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
-    <script src="app.js"></script>
+    <section class="card">
+      <h2>Demo Dashboard</h2>
+      <div class="stats">
+        <div class="stat">
+          <span id="pickupCount">0</span>
+          <small>Total Pickups</small>
+        </div>
+        <div class="stat">
+          <span id="avgFullness">0%</span>
+          <small>Average Fullness</small>
+        </div>
+        <div class="stat">
+          <span id="overflowCount">0</span>
+          <small>Overflow Reports</small>
+        </div>
+        <div class="stat">
+          <span id="contaminationCount">0</span>
+          <small>Contamination Reports</small>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

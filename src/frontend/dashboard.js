@@ -55,7 +55,7 @@ const dashboardMessage = document.getElementById("dashboardMessage")
 
 //fetch CSV file and convert rows to objects
 async function loadCSV(url) {
-    const response = await fetch(url, { cache: "no-store" });
+    const response = await fetch(url, {cache: "no-store"});
 
     if (!response.ok) {
         throw new Error(`Could not load ${url}: ${response.status}`);
@@ -80,7 +80,7 @@ async function loadCSV(url) {
 function populateBuildings() {
     const buildings = [...new Set(
         bins.map(bin => bin.building).filter(Boolean)
-    )].sort((a, b) => a.localeCompare(b));
+    )].sort((a,b) => a.localeCompare(b));
 
     buildingFilter.replaceChildren(new Option("WHOLE CAMPUS", ""));
 
@@ -387,7 +387,7 @@ function updateSummary() {
 
     const now = new Date();
     const cutoff = new Date(now);
-    cutoff.setHours(0, 0, 0, 0);
+    cutoff.setHours(0,0,0,0);
 
     if (selectedRange !== "all") {
         cutoff.setDate(cutoff.getDate() - (Number(selectedRange) - 1));
@@ -431,9 +431,9 @@ function updateSummary() {
             Number.isFinite(value) && value >= 0 && value <= 100
         );
 
-    const averageFullness = fullnessValues.length > 0 ? Math.round(
-        fullnessValues.reduce((sum, value) => sum + value, 0) / fullnessValues.length
-    ) + "%"
+        const averageFullness = fullnessValues.length > 0 ? Math.round (
+            fullnessValues.reduce((sum, value) => sum + value, 0) / fullnessValues.length
+        ) + "%"
         : "No data";
 
     document.getElementById("binCount").textContent = matchingBins.length;
@@ -442,7 +442,7 @@ function updateSummary() {
     const incompleteCount = document.getElementById("incompleteCount");
     incompleteCount.textContent = incomplete;
     incompleteCount.closest(".stat").classList.toggle("has-incomplete", incomplete > 0);
-    document.getElementById("overviewTitle").textContent =
+    document.getElementById("overviewTitle").textContent = 
         selectedBuilding ? `${selectedBuilding} Overview` : "Campus Overview";
     dashboardMessage.textContent =
         `Sample data: ${matchingRecords.length} service records in this selection.`;

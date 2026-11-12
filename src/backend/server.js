@@ -1,142 +1,258 @@
 const express = require("express");
 const path = require("path");
-require("dotenv").config();
-const fs = require("fs");
-
+const smartsheet = require("smartsheet");
 const app = express();
-const PORT = process.env.PORT || 3000;
-
-app.use(express.json({ limit: "100kb" }));
-
-// Keep these paths consistent with the folder layout used by your current server.
-const frontendDirectory = path.join(__dirname, "../frontend");
-console.log("Server folder:", __dirname);
-console.log("Frontend folder:", frontendDirectory);
-console.log("Frontend folder exists:", fs.existsSync(frontendDirectory));
-
-if (fs.existsSync(frontendDirectory)) {
-    console.log("Files inside frontend:", fs.readdirSync(frontendDirectory));
-}
-const dataDirectory = path.join(__dirname, "../../data");
-const inventoryFile = path.join(dataDirectory, "bin-inventory.csv");
-const serviceFile = path.join(dataDirectory, "sample-service-records.csv");
-
-app.use(express.static(frontendDirectory));
-app.use("/data", express.static(dataDirectory));
-
-// Small CSV parser that supports quoted values and commas inside quotes.
-function parseCsvLine(line) {
-    const values = [];
-    let value = "";
-    let inQuotes = false;
-
-    for (let i = 0; i < line.length; i++) {
-        const char = line[i];
-
-        if (char === '"' && inQuotes && line[i + 1] === '"') {
-            value += '"';
-            i++;
-        } else if (char === '"') {
-            inQuotes = !inQuotes;
-        } else if (char === "," && !inQuotes) {
-            values.push(value);
-            value = "";
-        } else {
-            value += char;
-        }
-    }
-
-    values.push(value);
-    return values;
-}
-
-function loadBins() {
-    if (!fs.existsSync(inventoryFile)) {
-        console.error("Bin inventory CSV not found:", inventoryFile);
-        return [];
-    }
-
-    const lines = fs.readFileSync(inventoryFile, "utf8")
-        .replace(/^\uFEFF/, "")
-        .split(/\r?\n/)
-        .filter(line => line.trim() !== "");
-
-    if (lines.length < 2) return [];
-
-    const headers = parseCsvLine(lines[0]).map(header => header.trim());
-    return lines.slice(1).map(line => {
-        const values = parseCsvLine(line);
-        const row = {};
-        headers.forEach((header, index) => {
-            row[header] = values[index] ?? "";
-        });
-
-        return {
-            id: String(row["Bin ID"] || "").trim().toUpperCase(),
-            account: row["Account #"],
-            building: row["Building / Service Location"],
-            location: row["Exact Bin Location"],
-            wasteStream: row["Waste Stream"],
-            container: row["Container Size"],
-            pickupFrequency: row["Current Pickup Frequency / Week"],
-            serviceDays: row["Current Service Days"],
-            active: row["Active"]
-        };
-    }).filter(bin => bin.id);
-}
-
-let bins = loadBins();
-console.log(`Loaded ${bins.length} bins from inventory.`);
-
-app.get("/api/bins/:id", (req, res) => {
-    const requestedId = String(req.params.id || "").trim().toUpperCase();
-    const bin = bins.find(item => item.id === requestedId);
-
-    if (!bin) {
-        return res.status(404).json({ error: "Bin not found" });
-    }
-
-    res.json(bin);
+const PORT = 3000;
+app.use(express.json());
+require("dotenv").config({
+    path: path.join(__dirname, ".env")
 });
 
-function csvEscape(value) {
-    return `"${String(value ?? "").replace(/"/g, '""')}"`;
-}
+// Serve frontend files
+app.use(express.static(path.join(__dirname, "../frontend")));
 
-app.post("/api/service-records", (req, res) => {
+const smartsheetClient = smartsheet.createClient({
+    accessToken: process.env.SMARTSHEET_ACCESS_TOKEN
+});
+
+const serviceRecordSheetId =
+    process.env.SMARTSHEET_SERVICE_RECORD_ID;
+
+const binInventorySheetId =
+    process.env.SMARTSHEET_BIN_INVENTORY_ID;
+
+app.get("/api/service-records-test", async (req, res) => {
+    try {
+        const sheet = await smartsheetClient.sheets.getSheet({
+            id: serviceRecordSheetId
+        });
+
+        res.json({
+            success: true,
+            name: sheet.name,
+            rows: sheet.rows.length,
+            columns: sheet.columns.map(col => col.title)
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+});
+
+app.get("/api/bin-inventory-test", async (req, res) => {
+    try {
+        const sheet = await smartsheetClient.sheets.getSheet({
+            id: binInventorySheetId
+        });
+
+        res.json({
+            success: true,
+            name: sheet.name,
+            rows: sheet.rows.length,
+            columns: sheet.columns.map(col => col.title)
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+});
+
+app.use("/data", express.static(
+    path.join(__dirname, "../../data")
+));
+
+app.get("/api/bins/:id", async (req, res) => {
+    try {
+        const sheet = await smartsheetClient.sheets.getSheet({
+            id: binInventorySheetId
+        });
+
+        const columns = {};
+
+        sheet.columns.forEach(col => {
+            columns[col.id] = col.title;
+        });
+
+        const requestedId = req.params.id.toUpperCase();
+
+        let foundBin = null;
+
+        for (const row of sheet.rows) {
+            const record = {};
+
+            row.cells.forEach(cell => {
+                const columnName = columns[cell.columnId];
+                record[columnName] = cell.value ?? "";
+            });
+
+            if (
+                String(record["Bin ID"]).toUpperCase() === requestedId
+            ) {
+                foundBin = {
+                    id: record["Bin ID"],
+                    account: record["Account #"],
+                    building: record["Building / Service Location"],
+                    location: record["Exact Bin Location"],
+                    wasteStream: record["Waste Stream"],
+                    container: record["Container Size"],
+                    pickupFrequency:
+                        record["Current Pickup Frequency / Week"],
+                    serviceDays:
+                        record["Current Service Days"],
+                    active: record["Active"]
+                };
+
+                break;
+            }
+        }
+
+        if (!foundBin) {
+            return res.status(404).json({
+                error: "Bin not found"
+            });
+        }
+
+        res.json(foundBin);
+
+    } catch (error) {
+        console.error("Bin lookup error:", error);
+
+        res.status(500).json({
+            error: "Could not load bin inventory"
+        });
+    }
+});
+
+app.get("/api/service-records", async (req, res) => {
+    try {
+        const sheet = await smartsheetClient.sheets.getSheet({
+            id: serviceRecordSheetId
+        });
+
+        const columns = {};
+
+        sheet.columns.forEach(col => {
+            columns[col.id] = col.title;
+        });
+
+        const records = sheet.rows.map(row => {
+            const record = {};
+
+            row.cells.forEach(cell => {
+                const columnName = columns[cell.columnId];
+
+                if (columnName) {
+                    record[columnName] = cell.value ?? "";
+                }
+            });
+
+            return record;
+        });
+
+        res.json(records);
+
+    } catch (error) {
+        console.error("Service record read error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Could not load service records"
+        });
+    }
+});
+
+app.get("/api/bins", async (req, res) => {
+    try {
+        const sheet = await smartsheetClient.sheets.getSheet({
+            id: binInventorySheetId
+        });
+
+        const columns = {};
+
+        sheet.columns.forEach(col => {
+            columns[col.id] = col.title;
+        });
+
+        const bins = sheet.rows.map(row => {
+            const record = {};
+
+            row.cells.forEach(cell => {
+                const columnName = columns[cell.columnId];
+
+                if (columnName) {
+                    record[columnName] = cell.value ?? "";
+                }
+            });
+
+            return record;
+        });
+
+        res.json(bins);
+
+    } catch (error) {
+        console.error("Bin inventory read error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Could not load bin inventory"
+        });
+    }
+});
+
+app.post("/api/service-records", async (req, res) => {
     const record = req.body;
 
-    if (!record || typeof record !== "object" || Array.isArray(record)) {
-        return res.status(400).json({ success: false, message: "Invalid form data." });
-    }
-
-    const binId = String(record.bin_id || "").trim().toUpperCase();
-    const bin = bins.find(item => item.id === binId);
-    if (!bin) {
-        return res.status(400).json({ success: false, message: "Please select a valid bin." });
+        if (!record || typeof record !== "object" || Array.isArray(record)) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid form data."
+        });
     }
 
     if (typeof record.driver !== "string" || record.driver.trim() === "") {
-        return res.status(400).json({ success: false, message: "Please enter a valid driver name." });
+        return res.status(400).json({
+            success: false,
+            message: "Please enter a valid driver name."
+        });
     }
 
-    if (![0, 25, 50, 75, 100].includes(Number(record.fullness))) {
-        return res.status(400).json({ success: false, message: "Please select a valid fullness." });
+    if (![0, 25, 50, 75, 100].includes(record.fullness)) {
+        return res.status(400).json({
+            success: false,
+            message: "Please select a valid fullness."
+        });
     }
 
-    for (const field of ["contamination", "overflow", "damaged"]) {
-        if (record[field] !== "Yes" && record[field] !== "No") {
-            return res.status(400).json({
-                success: false,
-                message: `Please select Yes or No for ${field}.`
-            });
-        }
+    if (record.contamination !== "Yes" && record.contamination !== "No") {
+        return res.status(400).json({
+            success: false,
+            message: "Please select Yes or No for contamination."
+        });
+    }
+    if (record.overflow !== "Yes" && record.overflow !== "No") {
+        return res.status(400).json({
+            success: false,
+            message: "Please select Yes or No for overflow."
+        });
     }
 
     if (record.service_completed !== "Yes" && record.service_completed !== "No") {
         return res.status(400).json({
             success: false,
             message: "Please select whether the service was completed."
+        });
+    }
+
+    if (record.damaged !== "Yes" && record.damaged !== "No") {
+        return res.status(400).json({
+            success: false,
+            message: "Please select Yes or No for damage."
         });
     }
 
@@ -149,58 +265,120 @@ app.post("/api/service-records", (req, res) => {
             });
         }
 
-        if (record.not_serviced_reason === "other" &&
-            (typeof record.not_serviced_explanation !== "string" ||
-                record.not_serviced_explanation.trim() === "")) {
-            return res.status(400).json({
-                success: false,
-                message: "Please explain why the service was not completed."
-            });
+        if (record.not_serviced_reason === "other") {
+            if (typeof record.not_serviced_explanation !== "string" ||
+                record.not_serviced_explanation.trim() === "") {
+                return res.status(400).json({
+                    success: false,
+                    message: "Please explain why the service was not completed."
+                });
+            }
         }
     }
 
     if (record.comments !== undefined && typeof record.comments !== "string") {
-        return res.status(400).json({ success: false, message: "Comments must be text." });
-    }
-
-    if (!fs.existsSync(serviceFile)) {
-        return res.status(500).json({
+        return res.status(400).json({
             success: false,
-            message: "The service-record CSV file could not be found."
+            message: "Comments must be text."
         });
     }
 
-    // Match the existing CSV header order:
-    // service_id,bin_id,driver,date,time,fullness,contamination,overflow,
-    // service_completed,damaged,comments,not_serviced_reason,not_serviced_explanation
-    const row = [
-        record.service_id || Date.now(),
-        binId,
-        record.driver.trim(),
-        record.date || new Date().toISOString().slice(0, 10),
-        record.time || new Date().toTimeString().slice(0, 5),
-        Number(record.fullness),
-        record.contamination,
-        record.overflow,
-        record.service_completed,
-        record.damaged,
-        record.comments || "",
-        record.service_completed === "No" ? record.not_serviced_reason : "",
-        record.service_completed === "No" ? (record.not_serviced_explanation || "") : ""
-    ].map(csvEscape).join(",") + "\n";
+    console.log("New service record:");
+    console.log(record);
 
-    fs.appendFile(serviceFile, row, "utf8", err => {
-        if (err) {
-            console.error("Error saving record:", err);
-            return res.status(500).json({
-                success: false,
-                message: "Could not save service record."
-            });
-        }
+    try {
+        const sheet = await smartsheetClient.sheets.getSheet({
+            id: serviceRecordSheetId
+        });
 
-        console.log(`Service record saved for ${binId}.`);
-        res.json({ success: true, message: "Service record saved." });
-    });
+        const columnIds = {};
+
+        sheet.columns.forEach(column => {
+            columnIds[column.title] = column.id;
+        });
+
+        const serviceId = Date.now();
+
+        const newRow = {
+            toBottom: true,
+            cells: [
+                {
+                    columnId: columnIds["service_id"],
+                    value: serviceId
+                },
+                {
+                    columnId: columnIds["bin_id"],
+                    value: record.bin_id
+                },
+                {
+                    columnId: columnIds["driver"],
+                    value: record.driver
+                },
+                {
+                    columnId: columnIds["date"],
+                    value: record.date
+                },
+                {
+                    columnId: columnIds["time"],
+                    value: record.time
+                },
+                {
+                    columnId: columnIds["fullness"],
+                    value: record.fullness
+                },
+                {
+                    columnId: columnIds["contamination"],
+                    value: record.contamination
+                },
+                {
+                    columnId: columnIds["overflow"],
+                    value: record.overflow
+                },
+                {
+                    columnId: columnIds["service_completed"],
+                    value: record.service_completed
+                },
+                {
+                    columnId: columnIds["not_serviced_reason"],
+                    value: record.not_serviced_reason || ""
+                },
+                {
+                    columnId: columnIds["not_serviced_explanation"],
+                    value: record.not_serviced_explanation || ""
+                },
+                {
+                    columnId: columnIds["damaged"],
+                    value: record.damaged
+                },
+                {
+                    columnId: columnIds["comments"],
+                    value: record.comments || ""
+                }
+            ]
+        };
+
+        await smartsheetClient.sheets.addRows({
+            sheetId: serviceRecordSheetId,
+            body: [newRow]
+        });
+
+        console.log("Record saved to Smartsheet");
+
+        res.json({
+            success: true,
+            message: "Service record saved",
+            service_id: serviceId
+        });
+
+    } catch (error) {
+        console.error("Smartsheet save error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Could not save service record"
+        });
+    }
+
 });
 
 app.listen(PORT, () => {
