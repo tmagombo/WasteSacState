@@ -95,48 +95,54 @@ const noteFields = document.getElementById("serviceIncompleteExplanation");
 const noteInput = document.getElementById("driverExplanation");
 
 function updateServiceFields() {
-    const incomplete = serviceCompleted.value === "No";
+    const incomplete = serviceCompleted.value == "No";
 
     reasonFields.hidden = !incomplete;
     reasonSelect.disabled = !incomplete;
     reasonSelect.required = incomplete;
 
-    if (!incomplete) reasonSelect.value = "";
+    if (!incomplete) {
+        reasonSelect.value = "";
+    }
 
-    const needsExplanation = incomplete && reasonSelect.value === "other";
+    const needsExplanation = incomplete && reasonSelect.value == "other";
+
     noteFields.hidden = !needsExplanation;
     noteInput.disabled = !needsExplanation;
     noteInput.required = needsExplanation;
 
-    if (!needsExplanation) noteInput.value = "";
+    if (!needsExplanation) {
+        noteInput.value = "";
+    }
 }
 
 serviceCompleted.addEventListener("change", updateServiceFields);
 reasonSelect.addEventListener("change", updateServiceFields);
 updateServiceFields();
 
-document.getElementById("serviceForm").addEventListener("submit", event => {
-    event.preventDefault();
+document.getElementById("serviceForm").addEventListener("submit", (event) => {
+  event.preventDefault();
 
-    if (!selectedBin) {
-        submitMessage.textContent = "Load a bin before submitting a service record.";
-        return;
-    }
+  if (!selectedBin) {
+    document.getElementById("submitMessage").textContent = "Load a bin before submitting a service record.";
+    return;
+  }
 
-    const fullnessText = document.getElementById("fullness").value;
-    const record = {
-        binId: selectedBin.id,
-        driver: document.getElementById("driver").value.trim(),
-        fullness: Number(fullnessText.replace("%", "")),
-        contamination: document.getElementById("contamination").value,
-        overflow: document.getElementById("overflow").value,
-        serviceCompleted: serviceCompleted.value,
-        notServicedReason: serviceCompleted.value === "No" ? reasonSelect.value : "",
-        notServicedExplanation: serviceCompleted.value === "No" && reasonSelect.value === "other"
-            ? noteInput.value.trim() : "",
-        damaged: document.getElementById("damaged").value,
-        comments: document.getElementById("comments").value.trim()
-    };
+  const fullnessText = document.getElementById("fullness").value;
+
+  const record = {
+    binId: selectedBin.id,
+    driver: document.getElementById("driver").value,
+    dateTime: new Date().toLocaleString(),
+    fullness: Number(fullnessText.replace("%", "")),
+    contamination: document.getElementById("contamination").value,
+    overflow: document.getElementById("overflow").value,
+    serviceCompleted: document.getElementById("serviceCompleted").value,
+    notServicedReason: serviceCompleted.value === "No" ? reasonSelect.value : "",
+    notServicedExplanation: serviceCompleted.value === "No" && reasonSelect.value == "other" ? noteInput.value.trim() : "",
+    damaged: document.getElementById("damaged").value,
+    comments: document.getElementById("comments").value
+  };
 
     fetch("/api/service-records", {
         method: "POST",
@@ -193,12 +199,14 @@ document.getElementById("serviceForm").addEventListener("submit", event => {
         })
         .catch(error => {
             console.error("Submit error:", error);
-            submitMessage.textContent = error.message || "Could not submit the record. Please try again.";
+            document.getElementById("submitMessage").textContent =
+                "Could not submit the record. Please try again.";
         });
 });
 
 function updateDashboard() {
-    document.getElementById("pickupCount").textContent = serviceRecords.length;
+    document.getElementById("pickupCount").textContent =
+        serviceRecords.length;
 
     if (serviceRecords.length === 0) {
         document.getElementById("avgFullness").textContent = "0%";
@@ -207,13 +215,27 @@ function updateDashboard() {
         return;
     }
 
-    const average = serviceRecords.reduce((sum, record) => {
-        return sum + Number(record.fullness || 0);
-    }, 0) / serviceRecords.length;
+    const avg =
+        serviceRecords.reduce((sum, record) => {
+            return sum + Number(record.fullness);
+        }, 0) / serviceRecords.length;
 
-    document.getElementById("avgFullness").textContent = `${Math.round(average)}%`;
+    document.getElementById("avgFullness").textContent =
+        `${Math.round(avg)}%`;
+
     document.getElementById("overflowCount").textContent =
         serviceRecords.filter(record => record.overflow === "Yes").length;
+
     document.getElementById("contaminationCount").textContent =
         serviceRecords.filter(record => record.contamination === "Yes").length;
+}
+
+// Supports demo QR-style links such as:
+// index.html?bin=BIN003
+const params = new URLSearchParams(window.location.search);
+const binFromUrl = params.get("bin");
+
+if (binFromUrl) {
+  input.value = binFromUrl;
+  loadBin(binFromUrl);
 }
