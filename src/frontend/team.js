@@ -12,6 +12,12 @@ const teamList = [
         email: "declanmorgan2@csus.edu",
         image: "MemberPhotos/DeclanM.jpg"
     },
+    {
+        name: "Wen Yu",
+        role: "Frontend",
+        email: "wenyu@csus.edu",
+        image: "MemberPhotos/WenY.jpg"
+    },
 ];
 
 const teamContainer = document.getElementById("teamContainer");
