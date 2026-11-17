@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Dashboard - WasteSacState</title>
     <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="navigation.css" />
+  <script src="navigation.js" defer></script>
+    <link rel="stylesheet" href="dashboard-table.css" />
 </head>
 
 <body class="dashboard-page">
@@ -110,7 +113,7 @@
             </div>
 
             <p id="tableResults" class="muted" role="status"></p>
-            <div class="table-wrap">
+            <div class="table-wrap dashboard-table-scroll" tabindex="0" role="region" aria-label="Building and bin overview">
                 <table>
                     <thead id="overviewTableHead">
                         <tr>
@@ -128,6 +131,11 @@
             <p id="tableMessage" class="muted">
                 Building and bin information will appear here once data is connected
             </p>
+        </section>
+        <section class="card">
+            <h2 id="rankingTitle">Location with the most pickups</h2>
+            <ol id="pickupRankings" class="pickup-rankings"></ol>
+            <p id="rankingNote" class="muted">Loading completed services…</p>
         </section>
     </main>
 

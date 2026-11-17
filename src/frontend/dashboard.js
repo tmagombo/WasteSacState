@@ -53,27 +53,13 @@ const buildingFilter = document.getElementById("buildingFilter")
 const dateRangeFilter = document.getElementById("dateRangeFilter");
 const dashboardMessage = document.getElementById("dashboardMessage")
 
-//fetch CSV file and convert rows to objects
-async function loadCSV(url) {
-    const response = await fetch(url, {cache: "no-store"});
-
-    if (!response.ok) {
-        throw new Error(`Could not load ${url}: ${response.status}`);
-    }
-
-    const csvText = (await response.text()).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-    const result = Papa.parse(csvText, {
-        header: true,
-        skipEmptyLines: "greedy",
-        transformHeader: header => header.trim()
-    });
-
-    if (result.errors.length > 0) {
-        console.error("CSV formatting errors:", result.errors);
-        throw new Error(`Check the column formatting in ${url}`);
-    }
-
-    return result.data;
+// Read the existing backend's Smartsheet-backed JSON endpoints.
+async function loadData(url) {
+    const response = await fetch(url, { cache: "no-store" });
+    if (!response.ok) throw new Error(`Could not load ${url}: ${response.status}`);
+    const rows = await response.json();
+    if (!Array.isArray(rows)) throw new Error("Expected a list of records");
+    return rows;
 }
 
 //add one option for each building
@@ -97,8 +83,8 @@ async function loadDashboard() {
 
     try {
         const [binRows, serviceRows] = await Promise.all([
-            loadCSV("/data/bin-inventory.csv"),
-            loadCSV("/data/sample-service-records.csv")
+            loadData("/api/bins"),
+            loadData("/api/service-records")
         ]);
 
         bins = binRows.map(row => ({
@@ -445,9 +431,10 @@ function updateSummary() {
     document.getElementById("overviewTitle").textContent = 
         selectedBuilding ? `${selectedBuilding} Overview` : "Campus Overview";
     dashboardMessage.textContent =
-        `Sample data: ${matchingRecords.length} service records in this selection.`;
+        `Loaded records: ${matchingRecords.length} service records in this selection.`;
 
     updateOverviewTable(matchingBins, matchingRecords);
+    renderRankings(matchingBins, matchingRecords);
 }
 
 buildingFilter.addEventListener("change", () => selectBuilding(buildingFilter.value));
@@ -458,3 +445,42 @@ recordsOnly.addEventListener("change", updateSummary);
 backToCampus.addEventListener("click", () => selectBuilding(""));
 dateRangeFilter.addEventListener("change", updateSummary);
 loadDashboard();
+// Show only the highest completed-pickup count, including every tie.
+function renderRankings(selectedBins, records) {
+    const buildingView = buildingFilter.value !== "";
+    const labels = new Map(selectedBins.map(bin => [bin.id, buildingView ? bin.id : bin.building]));
+    const counts = new Map();
+    let unmatched = 0;
+    for (const record of records) {
+        if (String(record.service_completed).trim().toLowerCase() !== "yes") continue;
+        const label = labels.get(getRecordBinId(record));
+        if (!label) { unmatched++; continue; }
+        counts.set(label, (counts.get(label) || 0) + 1);
+    }
+    const highest = Math.max(0, ...counts.values());
+    const leaders = [...counts].filter(([, count]) => count === highest)
+        .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
+    const noun = buildingView ? "Bin" : "Location";
+    document.getElementById("rankingTitle").textContent =
+        `${noun}${leaders.length > 1 ? "s" : ""} with the most pickups`;
+    const host = document.getElementById("pickupRankings");
+    host.replaceChildren();
+    for (const [label, count] of leaders) {
+        const item = document.createElement("li");
+        const name = document.createElement(buildingView ? "strong" : "button");
+        name.textContent = label;
+        name.className = "pickup-leader-name";
+        if (!buildingView) {
+            name.type = "button";
+            name.addEventListener("click", () => selectBuilding(label));
+        }
+        const value = document.createElement("span");
+        value.textContent = `${count} completed pickup${count === 1 ? "" : "s"}`;
+        item.append(name, value);
+        host.append(item);
+    }
+    document.getElementById("rankingNote").textContent =
+        (leaders.length ? (leaders.length > 1 ? "Tied for the most completed pickups. " : "") +
+            "Within the selected date range and waste stream." : "No completed pickups in this selection.") +
+        (unmatched ? ` ${unmatched} completed records could not be matched to a ${buildingView ? "bin" : "building"} and are excluded here.` : "");
+}

@@ -1,0 +1,176 @@
+/* Shared shell, loaded after the existing page styles. */
+.has-sidebar {
+    padding-left: 232px;
+}
+
+.site-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 232px;
+    box-sizing: border-box;
+    padding: 28px 18px;
+    background: #043927;
+    color: #e4eee8;
+    overflow-y: auto;
+    z-index: 100;
+}
+
+.site-brand {
+    display: block;
+    color: #fff;
+    font-size: 22px;
+    font-weight: 800;
+    text-decoration: none;
+    letter-spacing: -0.6px;
+}
+
+.site-sidebar > p {
+    font-size: 12px;
+    color: #b8cdc2;
+    margin-bottom: 34px;
+}
+
+.site-sidebar nav a {
+    display: block;
+    padding: 12px 15px;
+    margin: 4px 0;
+    border-radius: 7px;
+    color: #e0ebe5;
+    text-decoration: none;
+}
+
+.site-sidebar nav a:hover {
+    background: #285540;
+}
+
+.site-sidebar nav a[aria-current] {
+    color: #fff;
+    background: #326047;
+    border-left: 3px solid #d8b25c;
+    font-weight: bold;
+}
+
+.nav-group {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: #a9c2b4;
+    margin: 28px 15px 8px;
+    font-weight: bold;
+}
+
+.has-sidebar .topbar {
+    padding: 20px 3%;
+    flex-wrap: wrap;
+    min-height: 88px;
+    box-sizing: border-box;
+}
+
+.has-sidebar .topbar .topnav,
+.has-sidebar .topbar > a {
+    display: none;
+}
+
+.has-sidebar .container {
+    width: min(1250px, 94%);
+    margin: 28px auto;
+    min-width: 0;
+}
+
+.has-sidebar .topbar > div {
+    min-width: 0;
+}
+
+.has-sidebar .topbar h1 {
+    overflow-wrap: anywhere;
+}
+
+.site-sidebar nav a {
+    border-left: 3px solid transparent;
+}
+
+.site-sidebar nav a[aria-current] {
+    border-left-color: #d8b25c;
+}
+
+.card {
+    min-width: 0;
+}
+
+.badge {
+    white-space: nowrap;
+}
+
+input[type="checkbox"] {
+    width: auto;
+}
+
+.nav-toggle {
+    display: none;
+}
+
+button:disabled {
+    opacity: 0.55;
+    cursor: wait;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+    outline: 3px solid #d8b25c;
+    outline-offset: 3px;
+}
+
+.pickup-rankings {
+    list-style: none;
+    padding: 0;
+}
+
+.pickup-rankings button {
+    text-align: left;
+    background: transparent;
+    color: #12503a;
+    padding: 4px 0;
+}
+
+@media (max-width: 800px) {
+    .has-sidebar {
+        padding-left: 0;
+        padding-top: 48px;
+    }
+
+    .site-sidebar {
+        top: 48px;
+        transform: translateX(-100%);
+        transition: transform 0.15s;
+    }
+
+    .nav-open .site-sidebar {
+        transform: translateX(0);
+        box-shadow: 8px 0 30px #0003;
+    }
+
+    .nav-toggle {
+        display: block;
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 101;
+        width: 100%;
+        border-radius: 0;
+        height: 48px;
+        text-align: left;
+        background: #123f30;
+    }
+}
+
+@media print {
+    .site-sidebar,
+    .nav-toggle {
+        display: none;
+    }
+
+    .has-sidebar {
+        padding: 0;
+    }
+}
