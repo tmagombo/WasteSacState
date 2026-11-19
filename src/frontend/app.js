@@ -1,36 +1,6 @@
 let selectedBin = null;
 let lookupVersion = 0;
 let saving = false;
-let serviceRecords = [];
-
-fetch("/api/service-records")
-    .then(async response => {
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(
-                data.message || "Could not load service records"
-            );
-        }
-
-        return data;
-    })
-    .then(data => {
-        serviceRecords = data;
-
-        console.log(
-            "Service records loaded from Smartsheet:",
-            serviceRecords.length
-        );
-
-        updateDashboard();
-    })
-    .catch(error => {
-        console.error(
-            "Error loading service records:",
-            error
-        );
-    });
 
 const input = document.getElementById("binIdInput");
 const lookupBtn = document.getElementById("lookupBtn");
@@ -205,24 +175,6 @@ document.getElementById("serviceForm").addEventListener("submit", (event) => {
             }
 
             if (data.success) {
-
-                // Keep the instant dashboard update
-                serviceRecords.push({
-                    service_id: data.service_id,
-                    bin_id: submittedBinId,
-                    driver: record.driver,
-                    fullness: record.fullness,
-                    contamination: record.contamination,
-                    overflow: record.overflow,
-                    service_completed: record.serviceCompleted,
-                    not_serviced_reason: record.notServicedReason,
-                    not_serviced_explanation: record.notServicedExplanation,
-                    damaged: record.damaged,
-                    comments: record.comments
-                });
-
-                updateDashboard();
-
                 document.getElementById("submitMessage").textContent =
                     `Service record saved for ${submittedBinId}.`;
 
@@ -240,32 +192,6 @@ document.getElementById("serviceForm").addEventListener("submit", (event) => {
             updateServiceFields();
         });
 });
-
-function updateDashboard() {
-    document.getElementById("pickupCount").textContent =
-        serviceRecords.length;
-
-    if (serviceRecords.length === 0) {
-        document.getElementById("avgFullness").textContent = "0%";
-        document.getElementById("overflowCount").textContent = "0";
-        document.getElementById("contaminationCount").textContent = "0";
-        return;
-    }
-
-    const avg =
-        serviceRecords.reduce((sum, record) => {
-            return sum + Number(record.fullness);
-        }, 0) / serviceRecords.length;
-
-    document.getElementById("avgFullness").textContent =
-        `${Math.round(avg)}%`;
-
-    document.getElementById("overflowCount").textContent =
-        serviceRecords.filter(record => record.overflow === "Yes").length;
-
-    document.getElementById("contaminationCount").textContent =
-        serviceRecords.filter(record => record.contamination === "Yes").length;
-}
 
 // Supports demo QR-style links such as:
 // index.html?bin=BIN003

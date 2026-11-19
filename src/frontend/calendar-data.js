@@ -67,7 +67,99 @@
             (bin) => bin.active && bin.schedule.known && bin.schedule.days.includes(weekday),
         );
     }
-    const api = { text, id, isYes, days, parseSchedule, bins, dateKey, validDate, expected };
+    // Count bins, not submissions: repeated visits must not inflate daily totals.
+    function dayStatus(bins, records, date, today) {
+        const scheduled = expected(bins, date);
+        const actual = records.filter((record) => text(record.date) === date);
+        const inventory = new Map(bins.map((bin) => [bin.id, bin]));
+        const groups = new Map();
+
+        for (const record of actual) {
+            const key = id(record.bin_id) || "Unknown bin";
+            if (!groups.has(key)) {
+                groups.set(key, []);
+            }
+            groups.get(key).push(record);
+        }
+
+        const completedIds = new Set();
+        const incompleteBins = [];
+        for (const [key, rows] of groups) {
+            if (rows.some((record) => isYes(record.service_completed))) {
+                completedIds.add(key);
+            } else if (
+                rows.some((record) => text(record.service_completed).toLowerCase() === "no")
+            ) {
+                incompleteBins.push({
+                    bin: inventory.get(key) || {
+                        id: key,
+                        building: "Unknown location",
+                        stream: "",
+                    },
+                    records: rows,
+                });
+            }
+        }
+
+        const incompleteIds = new Set(incompleteBins.map((item) => item.bin.id));
+        const outstanding = scheduled.filter(
+            (bin) => !completedIds.has(bin.id) && !incompleteIds.has(bin.id),
+        );
+        const scheduledCompleted = scheduled.filter((bin) => completedIds.has(bin.id)).length;
+        const unknownSchedules = bins.filter((bin) => bin.active && !bin.schedule.known).length;
+        let state = "neutral";
+        const labels = [];
+
+        if (date > today) {
+            labels.push(
+                scheduled.length ? `${scheduled.length} scheduled` : "No scheduled pickups",
+            );
+        } else {
+            if (incompleteBins.length) {
+                labels.push(`${incompleteBins.length} incomplete`);
+            }
+            if (outstanding.length) {
+                labels.push(`${outstanding.length} ${date < today ? "unconfirmed" : "pending"}`);
+            }
+            if (incompleteBins.length || (date < today && outstanding.length)) {
+                state = "problem";
+            } else if (
+                scheduled.length &&
+                scheduledCompleted === scheduled.length &&
+                !unknownSchedules
+            ) {
+                state = "complete";
+                labels.push("All scheduled collected");
+            }
+            if (!labels.length) {
+                labels.push(unknownSchedules ? "Schedule unavailable" : "No scheduled pickups");
+            }
+        }
+
+        return {
+            scheduled,
+            actual,
+            completedIds,
+            scheduledCompleted,
+            incompleteBins,
+            outstanding,
+            state,
+            labels,
+        };
+    }
+
+    const api = {
+        text,
+        id,
+        isYes,
+        days,
+        parseSchedule,
+        bins,
+        dateKey,
+        validDate,
+        expected,
+        dayStatus,
+    };
     if (typeof module !== "undefined" && module.exports) {
         module.exports = api;
     } else {

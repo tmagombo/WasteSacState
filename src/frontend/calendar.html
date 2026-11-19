@@ -40,7 +40,7 @@
                         <select id="calendarView" disabled>
                             <option value="1">Month</option>
                             <option value="3">Quarter</option>
-                            <option value="6">Half year</option>
+                            <option value="6">Half Year</option>
                             <option value="12">Year</option>
                         </select>
                     </label>
@@ -76,8 +76,27 @@
                     </div>
                 </div>
                 <p class="muted">
-                    Select a date for scheduled bins and service records. Green dots indicate
-                    completed records; red dots indicate incomplete records.
+                    Select a date to see the bins that need attention and their recorded reasons.
+                    Counts refer to distinct bins; a completed record satisfies that bin’s pickup
+                    for the day.
+                </p>
+                <div class="calendar-legend" aria-label="Calendar colors">
+                    <span>
+                        <i class="status-complete" aria-hidden="true"></i>
+                        All scheduled collected
+                    </span>
+                    <span>
+                        <i class="status-problem" aria-hidden="true"></i>
+                        Incomplete or unconfirmed
+                    </span>
+                    <span>
+                        <i class="status-neutral" aria-hidden="true"></i>
+                        Pending, future or no schedule
+                    </span>
+                </div>
+                <p class="muted">
+                    Unconfirmed means a past scheduled bin has no completed or incomplete record,
+                    not a confirmed missed pickup. Today’s outstanding bins stay pending.
                 </p>
                 <div class="calendar-layout">
                     <div id="calendarGrid"></div>

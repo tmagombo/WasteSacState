@@ -89,14 +89,63 @@
                 }),
             ),
         );
-        const expected = D.expected(data.bins, selected),
-            actual = recordsOn(data.records, selected);
+        const summary = D.dayStatus(data.bins, data.records, selected, today);
+        const expected = summary.scheduled;
+        const actual = summary.actual;
         host.append(
             node(
                 "p",
-                `${expected.length} expected bins · ${completed(actual)} completed records · ${incomplete(actual)} incomplete records`,
+                `${summary.scheduledCompleted} of ${expected.length} scheduled bins collected`,
             ),
         );
+        host.append(node("p", summary.labels.join(" · "), `day-summary status-${summary.state}`));
+
+        function addBinItem(list, bin, description) {
+            const item = node("li");
+            item.append(
+                node("strong", bin.id),
+                node(
+                    "small",
+                    `${bin.building || "Unassigned location"} · ${bin.stream || "Unknown stream"}`,
+                ),
+                node("small", description),
+            );
+            list.append(item);
+        }
+
+        if (selected <= today && (summary.incompleteBins.length || summary.outstanding.length)) {
+            host.append(node("h4", "Needs attention"));
+            const problems = node("ul", undefined, "day-problems");
+            for (const item of summary.incompleteBins) {
+                const reasons = item.records
+                    .filter((record) => D.text(record.service_completed).toLowerCase() === "no")
+                    .map((record) =>
+                        [
+                            D.text(record.not_serviced_reason),
+                            D.text(record.not_serviced_explanation),
+                        ]
+                            .filter(Boolean)
+                            .join(" — "),
+                    )
+                    .filter(Boolean);
+                addBinItem(
+                    problems,
+                    item.bin,
+                    `Incomplete: ${[...new Set(reasons)].join("; ") || "Reason not recorded"}`,
+                );
+            }
+            for (const bin of summary.outstanding) {
+                addBinItem(
+                    problems,
+                    bin,
+                    selected < today
+                        ? "Unconfirmed: no completed or incomplete service recorded."
+                        : "Pending: no completed or incomplete service recorded yet.",
+                );
+            }
+            host.append(problems);
+        }
+
         host.append(node("h4", "Expected from current schedule"));
         const scheduled = node("ul");
         for (const bin of expected.sort((a, b) =>
@@ -187,30 +236,31 @@
                 grid.append(node("span"));
             }
             for (let day = 1; day <= length; day++) {
-                const date = D.dateKey(p.year, m, day),
-                    actual = recordsOn(data.records, date),
-                    expected = D.expected(data.bins, date).length;
-                const btn = node("button", undefined, "calendar-day");
+                const date = D.dateKey(p.year, m, day);
+                const summary = D.dayStatus(data.bins, data.records, date, today);
+                const btn = node("button", undefined, `calendar-day status-${summary.state}`);
                 btn.type = "button";
                 btn.append(node("b", day));
                 btn.setAttribute("aria-pressed", String(selected === date));
                 btn.classList.toggle("is-today", date === today);
-                btn.setAttribute(
-                    "aria-label",
-                    `${date}: ${expected} expected bins, ${completed(actual)} completed records, ${incomplete(actual)} incomplete records`,
-                );
-                if (p.count === 1) {
-                    btn.append(node("span", `${expected} due`));
+                btn.setAttribute("aria-controls", "dayPanel");
+                const progress = `${summary.scheduledCompleted}/${summary.scheduled.length}`;
+                const description = `${summary.scheduledCompleted} of ${summary.scheduled.length} scheduled bins collected. ${summary.labels.join(". ")}`;
+                btn.setAttribute("aria-label", `${date}: ${description}`);
+                if (p.count > 1) {
+                    // Quarter, half-year and year views have no room for the
+                    // labels: show the count only. The full text is in the
+                    // tooltip and in the day panel when the day is clicked.
+                    btn.title = description;
+                    if (summary.scheduled.length) {
+                        btn.append(node("span", progress, "day-progress"));
+                    }
+                } else {
+                    btn.append(node("span", `${progress} collected`, "day-progress"));
+                    for (const label of summary.labels) {
+                        btn.append(node("span", label, "day-status"));
+                    }
                 }
-                const dots = node("span", undefined, "day-markers");
-                dots.setAttribute("aria-hidden", "true");
-                if (completed(actual)) {
-                    dots.append(node("i"));
-                }
-                if (incomplete(actual)) {
-                    dots.append(node("i", undefined, "incomplete"));
-                }
-                btn.append(dots);
                 btn.addEventListener("click", () => {
                     selected = date;
                     host.querySelectorAll("[aria-pressed]").forEach((el) =>
@@ -292,8 +342,8 @@
             bins = D.bins(binRows);
             records = serviceRows;
             for (const [id, key, label] of [
-                ["calendarBuilding", "building", "Whole campus"],
-                ["calendarStream", "stream", "All streams"],
+                ["calendarBuilding", "building", "WHOLE CAMPUS"],
+                ["calendarStream", "stream", "All Streams"],
             ]) {
                 const old = $(id).value;
                 $(id).replaceChildren(new Option(label, ""));
