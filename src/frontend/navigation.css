@@ -1,0 +1,237 @@
+/* Shared shell, loaded after the existing page styles. */
+
+/* Keep the page hidden until navigation.js has built the side panel and
+   header, so the original header in each HTML file never flashes on
+   screen. If the script fails to load, the page shows anyway after 3s. */
+body:not(.has-sidebar) {
+    visibility: hidden;
+    animation: show-without-navigation 0s 3s forwards;
+}
+
+@keyframes show-without-navigation {
+    to {
+        visibility: visible;
+    }
+}
+
+.has-sidebar {
+    padding-left: 232px;
+}
+
+.site-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 232px;
+    box-sizing: border-box;
+    padding: 0 18px 28px;
+    background: #043927;
+    color: #e4eee8;
+    overflow-y: auto;
+    z-index: 100;
+}
+
+.site-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 96px;
+    padding: 6px 0;
+    text-decoration: none;
+}
+
+.site-logo {
+    display: block;
+    width: 100%;
+    max-width: 196px;
+    height: auto;
+}
+
+.site-sidebar nav a {
+    display: block;
+    padding: 12px 15px;
+    margin: 4px 0;
+    border-radius: 7px;
+    color: #e0ebe5;
+    text-decoration: none;
+}
+
+.site-sidebar nav a:hover {
+    background: #285540;
+}
+
+.site-sidebar nav a[aria-current] {
+    color: #fff;
+    background: #326047;
+    border-left: 3px solid #d8b25c;
+    font-weight: bold;
+}
+
+.nav-group {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: #a9c2b4;
+    margin: 28px 15px 8px;
+    font-weight: bold;
+}
+
+.has-sidebar .topbar {
+    padding: 16px clamp(20px, 3vw, 56px);
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    min-height: 96px;
+    box-sizing: border-box;
+}
+
+.has-sidebar .topbar .topnav,
+.has-sidebar .topbar > a,
+.has-sidebar .topbar > .badge {
+    display: none;
+}
+
+.has-sidebar .container {
+    width: min(1250px, 94%);
+    margin: 28px auto;
+    min-width: 0;
+}
+
+.has-sidebar .topbar > div {
+    min-width: 0;
+    text-align: center;
+}
+
+.has-sidebar .topbar h1 {
+    margin: 0 0 4px;
+    font-size: clamp(26px, 2.2vw, 34px);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+}
+
+.has-sidebar .topbar > div > p {
+    margin: 0;
+    font-size: 18px;
+    line-height: 1.3;
+}
+
+/* Page title image: fits inside the 96px header so it stays level with
+   the logo at the top of the side panel. */
+.has-sidebar .topbar .page-title {
+    margin: 0;
+}
+
+.page-title img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 64px;
+}
+
+.page-title .page-title-print {
+    display: none;
+}
+
+.site-sidebar nav a {
+    border-left: 3px solid transparent;
+}
+
+.site-sidebar nav a[aria-current] {
+    border-left-color: #d8b25c;
+}
+
+.card {
+    min-width: 0;
+}
+
+.badge {
+    white-space: nowrap;
+}
+
+input[type="checkbox"] {
+    width: auto;
+}
+
+.nav-toggle {
+    display: none;
+}
+
+button:disabled {
+    opacity: 0.55;
+    cursor: wait;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+    outline: 3px solid #d8b25c;
+    outline-offset: 3px;
+}
+
+.pickup-rankings {
+    list-style: none;
+    padding: 0;
+}
+
+.pickup-rankings button {
+    text-align: left;
+    background: transparent;
+    color: #12503a;
+    padding: 4px 0;
+}
+
+@media (max-width: 800px) {
+    .has-sidebar {
+        padding-left: 0;
+        padding-top: 48px;
+    }
+
+    .site-sidebar {
+        top: 48px;
+        transform: translateX(-100%);
+        transition: transform 0.15s;
+    }
+
+    .nav-open .site-sidebar {
+        transform: translateX(0);
+        box-shadow: 8px 0 30px #0003;
+    }
+
+    .nav-toggle {
+        display: block;
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 101;
+        width: 100%;
+        border-radius: 0;
+        height: 48px;
+        text-align: left;
+        background: #043927;
+    }
+}
+
+@media print {
+    .site-sidebar,
+    .nav-toggle {
+        display: none;
+    }
+
+    .has-sidebar {
+        padding: 0;
+    }
+
+    /* Green title on white paper; never print the green bar behind it. */
+    .has-sidebar .topbar {
+        background: none;
+        min-height: 0;
+        padding: 0 0 12px;
+    }
+
+    .page-title .page-title-screen {
+        display: none;
+    }
+
+    .page-title .page-title-print {
+        display: block;
+    }
+}

@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WasteSacState</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="navigation.css" />
+  <script src="navigation.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -28,7 +30,7 @@
       <p class="muted">Enter or scan a Bin ID to load the bin's fixed information.</p>
 
       <div class="lookup-row">
-        <input id="binIdInput" type="text" placeholder="Example: BIN001" />
+        <input id="binIdInput" type="text" aria-label="Bin ID" placeholder="Example: BIN0001" />
         <button id="lookupBtn">Load Bin</button>
       </div>
 
@@ -45,6 +47,7 @@
 
     <section class="card">
       <h2>Service Record</h2>
+      <p class="muted">All questions are required except Comments. If service was incomplete, select a reason; “Other” also requires an explanation.</p>
       <form id="serviceForm">
         <label>
           Driver / Employee
@@ -133,29 +136,7 @@
         <button type="submit" class="submit-btn">Submit Service Record</button>
       </form>
 
-      <p id="submitMessage" class="message success"></p>
-    </section>
-
-    <section class="card">
-      <h2>Demo Dashboard</h2>
-      <div class="stats">
-        <div class="stat">
-          <span id="pickupCount">0</span>
-          <small>Total Pickups</small>
-        </div>
-        <div class="stat">
-          <span id="avgFullness">0%</span>
-          <small>Average Fullness</small>
-        </div>
-        <div class="stat">
-          <span id="overflowCount">0</span>
-          <small>Overflow Reports</small>
-        </div>
-        <div class="stat">
-          <span id="contaminationCount">0</span>
-          <small>Contamination Reports</small>
-        </div>
-      </div>
+      <p id="submitMessage" class="message" role="status"></p>
     </section>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>

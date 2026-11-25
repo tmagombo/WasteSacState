@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Calendar - WasteSacState</title>
+        <link rel="stylesheet" href="style.css" />
+        <link rel="stylesheet" href="navigation.css" />
+        <link rel="stylesheet" href="calendar.css" />
+        <script src="navigation.js" defer></script>
+        <script src="calendar-data.js" defer></script>
+        <script src="calendar.js" defer></script>
+    </head>
+    <body>
+        <header class="topbar">
+            <div>
+                <h1>Collection Calendar</h1>
+                <p>Plan service and explore recorded pickups</p>
+            </div>
+            <a href="dashboard.html">Dashboard</a>
+            <span class="badge">Sacramento State</span>
+        </header>
+        <main class="container">
+            <section class="card">
+                <div class="calendar-controls">
+                    <label>
+                        Building
+                        <select id="calendarBuilding" disabled>
+                            <option value="">WHOLE CAMPUS</option>
+                        </select>
+                    </label>
+                    <label>
+                        Waste stream
+                        <select id="calendarStream" disabled>
+                            <option value="">All streams</option>
+                        </select>
+                    </label>
+                    <label>
+                        View
+                        <select id="calendarView" disabled>
+                            <option value="1">Month</option>
+                            <option value="3">Quarter</option>
+                            <option value="6">Half Year</option>
+                            <option value="12">Year</option>
+                        </select>
+                    </label>
+                    <label>
+                        Go to month
+                        <input id="calendarMonth" type="month" disabled />
+                    </label>
+                </div>
+                <p id="calendarStatus" role="status">Loading Smartsheet records…</p>
+                <button id="calendarReload" type="button">Refresh data</button>
+                <p class="muted">
+                    Expected pickups use the current weekly schedule, including when browsing
+                    earlier dates. Holidays, closures and historical schedule changes are not
+                    available here. No record does not necessarily mean a missed pickup.
+                </p>
+            </section>
+            <section class="card">
+                <div class="calendar-heading">
+                    <h2 id="calendarTitle">Calendar</h2>
+                    <div>
+                        <button
+                            id="calendarPrevious"
+                            type="button"
+                            aria-label="Previous period"
+                            disabled
+                        >
+                            ←
+                        </button>
+                        <button id="calendarToday" type="button" disabled>Today</button>
+                        <button id="calendarNext" type="button" aria-label="Next period" disabled>
+                            →
+                        </button>
+                    </div>
+                </div>
+                <p class="muted">
+                    Select a date to see the bins that need attention and their recorded reasons.
+                    Counts refer to distinct bins; a completed record satisfies that bin’s pickup
+                    for the day.
+                </p>
+                <div class="calendar-legend" aria-label="Calendar colors">
+                    <span>
+                        <i class="status-complete" aria-hidden="true"></i>
+                        All scheduled collected
+                    </span>
+                    <span>
+                        <i class="status-problem" aria-hidden="true"></i>
+                        Incomplete or unconfirmed
+                    </span>
+                    <span>
+                        <i class="status-neutral" aria-hidden="true"></i>
+                        Pending, future or no schedule
+                    </span>
+                </div>
+                <p class="muted">
+                    Unconfirmed means a past scheduled bin has no completed or incomplete record,
+                    not a confirmed missed pickup. Today’s outstanding bins stay pending.
+                </p>
+                <div class="calendar-layout">
+                    <div id="calendarGrid"></div>
+                    <aside id="dayPanel" class="day-panel" aria-label="Selected date">
+                        <h3>Select a day</h3>
+                    </aside>
+                </div>
+            </section>
+            <section class="card">
+                <h2>Monthly pickup comparison</h2>
+                <p class="muted">
+                    Completed service records in the displayed period and filters. A zero means no
+                    completed records were found, not proof that no service occurred.
+                </p>
+                <div id="monthlyComparison" class="monthly-comparison"></div>
+            </section>
+        </main>
+    </body>
+</html>

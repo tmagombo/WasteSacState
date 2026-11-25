@@ -2,483 +2,495 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Graphs - WasteSacState</title>
-  <link rel="stylesheet" href="style.css" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Graphs - WasteSacState</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="navigation.css" />
+    <script src="navigation.js" defer></script>
 </head>
 <body>
-  <header class="topbar">
-    <div>
-      <h1>Graphs</h1>
-      <p>Average bin fullness and waste-stream percentages.</p>
-    </div>
-    <a href="index.html" class="badge">Back to Form</a>
-  </header>
+    <header class="topbar">
+        <div>
+            <h1>Graphs</h1>
+            <p>Average bin fullness and waste-stream percentages.</p>
+        </div>
+        <a href="index.html" class="badge">Back to Form</a>
+    </header>
 
-  <main class="container">
-    <section class="card">
-      <h2>About This Page</h2>
-      <p class="muted">
-        The bar chart displays average fullness for each bin,
-        ordered from fullest to least full. The pie chart shows
-        the percentage of matched service records by the waste
-        stream assigned to each bin in the inventory.
-      </p>
-    </section>
+    <main class="container">
+        <section class="card">
+            <h2>About This Page</h2>
+            <p class="muted">
+                The bar chart displays average fullness for each bin,
+                ordered from fullest to least full. The pie chart shows
+                the percentage of matched service records by the waste
+                stream assigned to each bin in the inventory.
+            </p>
+        </section>
 
-    <section class="card">
-      <h2>Average Bin Fullness (Descending)</h2>
-      <p id="barSummary" class="muted">
-        Loading bin fullness data...
-      </p>
-      <canvas id="fullnessChart"></canvas>
-    </section>
+        <section class="card">
+            <h2>Top 15 Bin Fullness</h2>
+            <label for="fullnessFilter">Choose which bins to display:</label>
+            <select id="fullnessFilter">
+                <option value="most">15 Most Full</option>
+                <option value="least">15 Least Full</option>
+            </select>
+            <p id="barSummary" class="muted">
+                Loading bin fullness data...
+            </p>
+            <canvas id="fullnessChart"></canvas>
+        </section>
 
-    <section class="card">
-      <h2>Waste Stream Percentages</h2>
-      <p id="pieSummary" class="muted">
-        Loading waste-stream data...
-      </p>
-      <canvas id="pieChart"></canvas>
-      <p id="chartError" class="muted" role="status"></p>
-    </section>
-  </main>
+        <section class="card">
+            <h2>Waste Stream Percentages</h2>
+            <p id="pieSummary" class="muted">
+                Loading waste-stream data...
+            </p>
+            <canvas id="pieChart"></canvas>
+            <p id="chartError" class="muted" role="status"></p>
+        </section>
+    </main>
 
-  <!-- Chart.js and percentage-label plugin -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+    <!-- Chart.js and percentage-label plugin -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
 
-  <script>
-    // API endpoints
-    const SERVICE_URL = "/api/service-records";
-    const BINS_URL = "/api/bins";
+    <script>
+            // API endpoints
+            const SERVICE_URL = "/api/service-records";
+            const BINS_URL = "/api/bins";
 
-    let fullnessChartInstance = null;
-    let pieChartInstance = null;
+            let fullnessChartInstance = null;
+            let pieChartInstance = null;
 
 function normalizeId(value) {
-    return String(value ?? "")
-        .trim()
-        .toUpperCase()
-        .replace(/^BIN0*(\d+)$/, "BIN$1");
+            return String(value ?? "")
+                .trim()
+                .toUpperCase()
+                .replace(/^BIN0*(\d+)$/, "BIN$1");
 }
 
-    // Accept numeric fullness values such as 75, 75%, or 0.75.
-    // Values remain in the same units as the CSV.
-    function parseFullness(value) {
-      if (value === undefined || value === null) return null;
+            // Accept numeric fullness values such as 75, 75%, or 0.75.
+            // Values remain in the same units as the CSV.
+            function parseFullness(value) {
+              if (value === undefined || value === null) return null;
 
-      const text = String(value).trim();
+              const text = String(value).trim();
 
-      if (!text) return null;
+              if (!text) return null;
 
-      const hasPercent = text.endsWith("%");
-      const cleaned = text.replace(/%$/, "").trim();
+              const hasPercent = text.endsWith("%");
+              const cleaned = text.replace(/%$/, "").trim();
 
-      if (cleaned === "" || !Number.isFinite(Number(cleaned))) {
-        return null;
-      }
-
-      return {
-        value: Number(cleaned),
-        isPercent: hasPercent
-      };
-    }
-
-    function showError(message) {
-      document.getElementById("chartError").textContent = message;
-      document.getElementById("pieSummary").textContent =
-        "Unable to display waste-stream percentages.";
-      document.getElementById("barSummary").textContent =
-        "Unable to display average bin fullness.";
-    }
-
-    async function loadAndRender() {
-      try {
-          const [serviceResponse, inventoryResponse] = await Promise.all([
-              fetch(SERVICE_URL),
-              fetch(BINS_URL)
-          ]);
-
-          if (!serviceResponse.ok) {
-              throw new Error(
-                  `Could not load service records (${serviceResponse.status}).`
-              );
-          }
-
-          if (!inventoryResponse.ok) {
-              throw new Error(
-                  `Could not load bin inventory (${inventoryResponse.status}).`
-              );
-          }
-
-          const serviceRows = await serviceResponse.json();
-          const inventoryRows = await inventoryResponse.json();
-
-        if (!serviceRows.length || !inventoryRows.length) {
-          throw new Error(
-            "The service records or bin inventory CSV contains no data."
-          );
-        }
-
-        // ----------------------------------------------------
-        // 1. Identify bin ID columns and waste-stream column.
-        // ----------------------------------------------------
-
-          const serviceBinCol = "bin_id";
-          const inventoryBinCol = "Bin ID";
-          const wasteStreamCol = "Waste Stream";
-          const inventoryLocationCol = "Building / Service Location";
-          const fullnessCol = "fullness";
-
-        // ----------------------------------------------------
-        // 2. Match inventory bins to their waste streams.
-        // ----------------------------------------------------
-
-          const binToStream = new Map();
-          const binToLocation = new Map();
-
-          inventoryRows.forEach(bin => {
-              const binId = normalizeId(bin[inventoryBinCol]);
-              const stream = String(bin[wasteStreamCol] ?? "").trim();
-
-              const location = inventoryLocationCol
-                  ? String(bin[inventoryLocationCol] ?? "").trim()
-                  : "";
-
-              if (binId && stream) {
-                  binToStream.set(binId, stream);
+              if (cleaned === "" || !Number.isFinite(Number(cleaned))) {
+                return null;
               }
 
-              if (binId && location) {
-                  binToLocation.set(binId, location);
-              }
-          });
+              return {
+                value: Number(cleaned),
+                isPercent: hasPercent
+              };
+            }
 
-        // ----------------------------------------------------
-        // 3. Calculate average fullness for each bin.
-        // Each valid service-record measurement contributes
-        // one observation to that bin's average.
-        // ----------------------------------------------------
+            function showError(message) {
+              document.getElementById("chartError").textContent = message;
+              document.getElementById("pieSummary").textContent =
+                "Unable to display waste-stream percentages.";
+              document.getElementById("barSummary").textContent =
+                "Unable to display average bin fullness.";
+            }
 
-        const binFullness = new Map();
+            async function loadAndRender() {
+              try {
+                  const [serviceResponse, inventoryResponse] = await Promise.all([
+                      fetch(SERVICE_URL),
+                      fetch(BINS_URL)
+                  ]);
 
-        let validFullnessRecords = 0;
-        let invalidFullnessRecords = 0;
+                  if (!serviceResponse.ok) {
+                      throw new Error(
+                          `Could not load service records (${serviceResponse.status}).`
+                      );
+                  }
 
-        serviceRows.forEach(record => {
-          const binId = normalizeId(record[serviceBinCol]);
-          const parsed = parseFullness(record[fullnessCol]);
+                  if (!inventoryResponse.ok) {
+                      throw new Error(
+                          `Could not load bin inventory (${inventoryResponse.status}).`
+                      );
+                  }
 
-          if (!binId || !parsed) {
-            invalidFullnessRecords++;
-            return;
-          }
+                  const serviceRows = await serviceResponse.json();
+                  const inventoryRows = await inventoryResponse.json();
 
-          if (!binFullness.has(binId)) {
-            binFullness.set(binId, {
-              total: 0,
-              count: 0,
-              hasPercent: false
-            });
-          }
+                if (!serviceRows.length || !inventoryRows.length) {
+                  throw new Error(
+                    "The service records or bin inventory CSV contains no data."
+                  );
+                }
 
-          const bin = binFullness.get(binId);
+                // ----------------------------------------------------
+                // 1. Identify bin ID columns and waste-stream column.
+                // ----------------------------------------------------
 
-          bin.total += parsed.value;
-          bin.count++;
-          bin.hasPercent = bin.hasPercent || parsed.isPercent;
+                  const serviceBinCol = "bin_id";
+                  const inventoryBinCol = "Bin ID";
+                  const wasteStreamCol = "Waste Stream";
+                  const inventoryLocationCol = "Building / Service Location";
+                  const fullnessCol = "fullness";
 
-          validFullnessRecords++;
-        });
+                // ----------------------------------------------------
+                // 2. Match inventory bins to their waste streams.
+                // ----------------------------------------------------
 
-        const averageFullness = Array.from(binFullness.entries())
-            .map(([binId, data]) => ({
-                binId,
-                location: binToLocation.get(binId) || "Location unknown",
-                average: data.total / data.count,
-                hasPercent: data.hasPercent
-            }))
-          .sort((a, b) => b.average - a.average);
+                  const binToStream = new Map();
+                  const binToLocation = new Map();
 
-        if (!averageFullness.length) {
-          throw new Error(
-            "No valid bin fullness measurements were found. " +
-            "Check the fullness column and its values."
-          );
-        }
+                  inventoryRows.forEach(bin => {
+                      const binId = normalizeId(bin[inventoryBinCol]);
+                      const stream = String(bin[wasteStreamCol] ?? "").trim();
 
-        // ----------------------------------------------------
-        // 4. Render the bar chart in descending order.
-        // ----------------------------------------------------
+                      const location = inventoryLocationCol
+                          ? String(bin[inventoryLocationCol] ?? "").trim()
+                          : "";
 
-        if (fullnessChartInstance) {
-          fullnessChartInstance.destroy();
-        }
+                      if (binId && stream) {
+                          binToStream.set(binId, stream);
+                      }
 
-        const fullnessHasPercent = averageFullness.some(
-          bin => bin.hasPercent
-        );
+                      if (binId && location) {
+                          binToLocation.set(binId, location);
+                      }
+                  });
 
-        fullnessChartInstance = new Chart(
-          document.getElementById("fullnessChart"),
-          {
-            type: "bar",
+                // ----------------------------------------------------
+                // 3. Calculate average fullness for each bin.
+                // Each valid service-record measurement contributes
+                // one observation to that bin's average.
+                // ----------------------------------------------------
 
-            data: {
-                labels: averageFullness.map(bin => [
-                    bin.binId,
-                    bin.location
-                ]),
+                const binFullness = new Map();
 
-              datasets: [{
-                label: fullnessHasPercent
-                  ? "Average Fullness (%)"
-                  : "Average Fullness",
+                let validFullnessRecords = 0;
+                let invalidFullnessRecords = 0;
 
-                data: averageFullness.map(bin => bin.average),
+                serviceRows.forEach(record => {
+                  const binId = normalizeId(record[serviceBinCol]);
+                  const parsed = parseFullness(record[fullnessCol]);
 
-                backgroundColor: averageFullness.map(
-                  (_, index) =>
-                    `hsl(${Math.max(
-                      0,
-                      120 - index * (120 / Math.max(1, averageFullness.length - 1))
-                    )}, 65%, 48%)`
-                ),
+                  if (!binId || !parsed) {
+                    invalidFullnessRecords++;
+                    return;
+                  }
 
-                borderColor: "#ffffff",
-                borderWidth: 1
-              }]
-            },
+                  if (!binFullness.has(binId)) {
+                    binFullness.set(binId, {
+                      total: 0,
+                      count: 0,
+                      hasPercent: false
+                    });
+                  }
 
-            options: {
-              responsive: true,
-              maintainAspectRatio: true,
+                  const bin = binFullness.get(binId);
 
-              plugins: {
-                legend: {
-                  display: false
-                },
+                  bin.total += parsed.value;
+                  bin.count++;
+                  bin.hasPercent = bin.hasPercent || parsed.isPercent;
 
-                tooltip: {
-                  callbacks: {
-                    label: context => {
-                      const suffix = fullnessHasPercent ? "%" : "";
+                  validFullnessRecords++;
+                });
 
-                      return `Average fullness: ${
-                        context.raw.toFixed(2)
-                      }${suffix}`;
+                const averageFullness = Array.from(binFullness.entries())
+                    .map(([binId, data]) => ({
+                        binId,
+                        location: binToLocation.get(binId) || "Location unknown",
+                        average: data.total / data.count,
+                        hasPercent: data.hasPercent
+                    }))
+                  .sort((a, b) => b.average - a.average);
+
+                if (!averageFullness.length) {
+                  throw new Error(
+                    "No valid bin fullness measurements were found. " +
+                    "Check the fullness column and its values."
+                  );
+                }
+
+                // ----------------------------------------------------
+                // 4. Render the 15 most-full or 15 least-full bins.
+                // ----------------------------------------------------
+
+                const fullnessHasPercent = averageFullness.some(
+                  bin => bin.hasPercent
+                );
+
+                function renderFullnessChart() {
+                  const filter = document.getElementById("fullnessFilter").value;
+                  const sortedBins = [...averageFullness].sort((a, b) =>
+                    filter === "least"
+                      ? a.average - b.average
+                      : b.average - a.average
+                  );
+
+                  const displayedBins = sortedBins.slice(0, 15);
+                  const chartTitle = filter === "least"
+                    ? "15 Least Full Bins"
+                    : "15 Most Full Bins";
+
+                  if (fullnessChartInstance) {
+                    fullnessChartInstance.destroy();
+                  }
+
+                  fullnessChartInstance = new Chart(
+                    document.getElementById("fullnessChart"),
+                    {
+                      type: "bar",
+                      data: {
+                        labels: displayedBins.map(bin => [
+                          bin.binId,
+                          bin.location
+                        ]),
+                        datasets: [{
+                          label: fullnessHasPercent
+                            ? "Average Fullness (%)"
+                            : "Average Fullness",
+                          data: displayedBins.map(bin => bin.average),
+                          backgroundColor: displayedBins.map(
+                            (_, index) =>
+                              `hsl(${Math.max(
+                                0,
+                                120 - index * (120 / Math.max(1, displayedBins.length - 1))
+                              )}, 65%, 48%)`
+                          ),
+                          borderColor: "#ffffff",
+                          borderWidth: 1
+                        }]
+                      },
+                      options: {
+                        responsive: true,
+                        maintainAspectRatio: true,
+                        plugins: {
+                          title: {
+                            display: true,
+                            text: chartTitle
+                          },
+                          legend: {
+                            display: false
+                          },
+                          tooltip: {
+                            callbacks: {
+                              label: context => {
+                                const suffix = fullnessHasPercent ? "%" : "";
+                                return `Average fullness: ${context.raw.toFixed(2)}${suffix}`;
+                              }
+                            }
+                          },
+                          datalabels: {
+                            anchor: "end",
+                            align: "end",
+                            color: "#333333",
+                            formatter: value =>
+                              value.toFixed(1) + (fullnessHasPercent ? "%" : ""),
+                            font: {
+                              weight: "bold"
+                            }
+                          }
+                        },
+                        scales: {
+                          x: {
+                            title: {
+                              display: true,
+                              text: "Bin ID and Location"
+                            }
+                          },
+                          y: {
+                            beginAtZero: true,
+                            title: {
+                              display: true,
+                              text: fullnessHasPercent
+                                ? "Average Fullness (%)"
+                                : "Average Fullness (CSV units)"
+                            }
+                          }
+                        }
+                      },
+                      plugins: [ChartDataLabels]
+                    }
+                  );
+
+                  document.getElementById("barSummary").textContent =
+                    `Showing ${displayedBins.length} of ${averageFullness.length} bins: ` +
+                    `${chartTitle.toLowerCase()}, using ${validFullnessRecords} valid ` +
+                    `service-record measurements.`;
+                }
+
+                document.getElementById("fullnessFilter")
+                  .addEventListener("change", renderFullnessChart);
+
+                renderFullnessChart();
+
+                // ----------------------------------------------------
+                // 5. Cross-reference service records with inventory
+                //    to count matched records by waste stream.
+                // ----------------------------------------------------
+
+                const streamCounts = {};
+                let matchedRecords = 0;
+                let unmatchedRecords = 0;
+
+                serviceRows.forEach(record => {
+                  const binId = normalizeId(record[serviceBinCol]);
+                  const stream = binToStream.get(binId);
+
+                  if (!binId || !stream) {
+                    unmatchedRecords++;
+                    return;
+                  }
+
+                  streamCounts[stream] = (streamCounts[stream] || 0) + 1;
+                  matchedRecords++;
+                });
+
+                if (matchedRecords === 0) {
+                  throw new Error(
+                    "No service records matched inventory bins. " +
+                    "Check that the bin IDs match between both CSV files."
+                  );
+                }
+
+                // ----------------------------------------------------
+                // 6. Render waste-stream pie chart as percentages.
+                // ----------------------------------------------------
+
+                const labels = Object.keys(streamCounts);
+                const values = labels.map(label => streamCounts[label]);
+                const total = values.reduce((sum, value) => sum + value, 0);
+
+                if (pieChartInstance) {
+                  pieChartInstance.destroy();
+                }
+
+                pieChartInstance = new Chart(
+                  document.getElementById("pieChart"),
+                  {
+                    type: "pie",
+
+                    data: {
+                      labels,
+
+                      datasets: [{
+                        label: "Service records",
+                        data: values,
+
+                        backgroundColor: labels.map(
+                          (_, index) =>
+                            `hsl(${index * 360 / labels.length}, 70%, 50%)`
+                        ),
+
+                        borderColor: "#ffffff",
+                        borderWidth: 2
+                      }]
+                    },
+
+                    plugins: [ChartDataLabels],
+
+                    options: {
+                      responsive: true,
+                      maintainAspectRatio: true,
+
+                      plugins: {
+                        legend: {
+                          position: "right"
+                        },
+
+                        tooltip: {
+                          callbacks: {
+                            label: context => {
+                              const percentage = total
+                                ? context.raw / total * 100
+                                : 0;
+
+                              return (
+                                `${context.label}: ${percentage.toFixed(1)}% ` +
+                                `(${context.raw} service records)`
+                              );
+                            }
+                          }
+                        },
+
+                        datalabels: {
+                          formatter: (value, context) => {
+                            const datasetValues = context.dataset.data;
+                            const datasetTotal = datasetValues.reduce(
+                              (sum, number) => sum + number,
+                              0
+                            );
+
+                            if (!datasetTotal) return "";
+
+                            return (
+                              (value / datasetTotal * 100).toFixed(1) + "%"
+                            );
+                          },
+
+                          color: "#ffffff",
+
+                          font: {
+                            weight: "bold",
+                            size: 13
+                          },
+
+                          display: context => {
+                            const datasetTotal =
+                              context.dataset.data.reduce(
+                                (sum, value) => sum + value,
+                                0
+                              );
+
+                            return datasetTotal > 0 &&
+                              context.dataset.data[context.dataIndex] > 0;
+                          }
+                        }
+                      }
                     }
                   }
-                },
+                );
 
-                datalabels: {
-                  anchor: "end",
-                  align: "end",
-                  color: "#333333",
+                // ----------------------------------------------------
+                // 7. Display summary information.
+                // ----------------------------------------------------
 
-                  formatter: value =>
-                    value.toFixed(1) +
-                    (fullnessHasPercent ? "%" : ""),
+                document.getElementById("pieSummary").textContent =
+                  `${matchedRecords} service records matched to inventory bins; ` +
+                  `${labels.length} waste streams represented.`;
 
-                  font: {
-                    weight: "bold"
-                  }
-                }
-              },
+                document.getElementById("chartError").textContent =
+                  [
+                    unmatchedRecords > 0
+                      ? `${unmatchedRecords} service record(s) were excluded ` +
+                        "from the pie chart because their bin ID was missing " +
+                        "or had no waste stream in inventory."
+                      : "",
 
-              scales: {
-                x: {
-                  title: {
-                    display: true,
-                      text: "Bin ID and Location"
-                  }
-                },
+                    invalidFullnessRecords > 0
+                      ? `${invalidFullnessRecords} service record(s) were excluded ` +
+                        "from fullness averages because the bin ID or fullness " +
+                        "measurement was missing or invalid."
+                      : ""
+                  ].filter(Boolean).join(" ");
 
-                y: {
-                  beginAtZero: true,
+                console.log("Average bin fullness:", averageFullness);
+                console.log("Waste-stream counts:", streamCounts);
+                console.log("Matched records:", matchedRecords);
+                console.log("Unmatched records:", unmatchedRecords);
 
-                  title: {
-                    display: true,
-                    text: fullnessHasPercent
-                      ? "Average Fullness (%)"
-                      : "Average Fullness (CSV units)"
-                  }
-                }
-              }
-            },
-
-            plugins: [ChartDataLabels]
-          }
-        );
-
-        document.getElementById("barSummary").textContent =
-          `${averageFullness.length} bins ranked by average fullness, ` +
-          `using ${validFullnessRecords} valid service-record measurements.`;
-
-        // ----------------------------------------------------
-        // 5. Cross-reference service records with inventory
-        //    to count matched records by waste stream.
-        // ----------------------------------------------------
-
-        const streamCounts = {};
-        let matchedRecords = 0;
-        let unmatchedRecords = 0;
-
-        serviceRows.forEach(record => {
-          const binId = normalizeId(record[serviceBinCol]);
-          const stream = binToStream.get(binId);
-
-          if (!binId || !stream) {
-            unmatchedRecords++;
-            return;
-          }
-
-          streamCounts[stream] = (streamCounts[stream] || 0) + 1;
-          matchedRecords++;
-        });
-
-        if (matchedRecords === 0) {
-          throw new Error(
-            "No service records matched inventory bins. " +
-            "Check that the bin IDs match between both CSV files."
-          );
-        }
-
-        // ----------------------------------------------------
-        // 6. Render waste-stream pie chart as percentages.
-        // ----------------------------------------------------
-
-        const labels = Object.keys(streamCounts);
-        const values = labels.map(label => streamCounts[label]);
-        const total = values.reduce((sum, value) => sum + value, 0);
-
-        if (pieChartInstance) {
-          pieChartInstance.destroy();
-        }
-
-        pieChartInstance = new Chart(
-          document.getElementById("pieChart"),
-          {
-            type: "pie",
-
-            data: {
-              labels,
-
-              datasets: [{
-                label: "Service records",
-                data: values,
-
-                backgroundColor: labels.map(
-                  (_, index) =>
-                    `hsl(${index * 360 / labels.length}, 70%, 50%)`
-                ),
-
-                borderColor: "#ffffff",
-                borderWidth: 2
-              }]
-            },
-
-            plugins: [ChartDataLabels],
-
-            options: {
-              responsive: true,
-              maintainAspectRatio: true,
-
-              plugins: {
-                legend: {
-                  position: "right"
-                },
-
-                tooltip: {
-                  callbacks: {
-                    label: context => {
-                      const percentage = total
-                        ? context.raw / total * 100
-                        : 0;
-
-                      return (
-                        `${context.label}: ${percentage.toFixed(1)}% ` +
-                        `(${context.raw} service records)`
-                      );
-                    }
-                  }
-                },
-
-                datalabels: {
-                  formatter: (value, context) => {
-                    const datasetValues = context.dataset.data;
-                    const datasetTotal = datasetValues.reduce(
-                      (sum, number) => sum + number,
-                      0
-                    );
-
-                    if (!datasetTotal) return "";
-
-                    return (
-                      (value / datasetTotal * 100).toFixed(1) + "%"
-                    );
-                  },
-
-                  color: "#ffffff",
-
-                  font: {
-                    weight: "bold",
-                    size: 13
-                  },
-
-                  display: context => {
-                    const datasetTotal =
-                      context.dataset.data.reduce(
-                        (sum, value) => sum + value,
-                        0
-                      );
-
-                    return datasetTotal > 0 &&
-                      context.dataset.data[context.dataIndex] > 0;
-                  }
-                }
+              } catch (error) {
+                console.error("Error rendering graphs:", error);
+                showError(error.message);
               }
             }
-          }
-        );
 
-        // ----------------------------------------------------
-        // 7. Display summary information.
-        // ----------------------------------------------------
-
-        document.getElementById("pieSummary").textContent =
-          `${matchedRecords} service records matched to inventory bins; ` +
-          `${labels.length} waste streams represented.`;
-
-        document.getElementById("chartError").textContent =
-          [
-            unmatchedRecords > 0
-              ? `${unmatchedRecords} service record(s) were excluded ` +
-                "from the pie chart because their bin ID was missing " +
-                "or had no waste stream in inventory."
-              : "",
-
-            invalidFullnessRecords > 0
-              ? `${invalidFullnessRecords} service record(s) were excluded ` +
-                "from fullness averages because the bin ID or fullness " +
-                "measurement was missing or invalid."
-              : ""
-          ].filter(Boolean).join(" ");
-
-        console.log("Average bin fullness:", averageFullness);
-        console.log("Waste-stream counts:", streamCounts);
-        console.log("Matched records:", matchedRecords);
-        console.log("Unmatched records:", unmatchedRecords);
-
-      } catch (error) {
-        console.error("Error rendering graphs:", error);
-        showError(error.message);
-      }
-    }
-
-    window.addEventListener("DOMContentLoaded", loadAndRender);
-  </script>
+            window.addEventListener("DOMContentLoaded", loadAndRender);
+    </script>
 </body>
 </html>

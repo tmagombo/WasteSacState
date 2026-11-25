@@ -1,34 +1,6 @@
 let selectedBin = null;
-let serviceRecords = [];
-
-fetch("/api/service-records")
-    .then(async response => {
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(
-                data.message || "Could not load service records"
-            );
-        }
-
-        return data;
-    })
-    .then(data => {
-        serviceRecords = data;
-
-        console.log(
-            "Service records loaded from Smartsheet:",
-            serviceRecords.length
-        );
-
-        updateDashboard();
-    })
-    .catch(error => {
-        console.error(
-            "Error loading service records:",
-            error
-        );
-    });
+let lookupVersion = 0;
+let saving = false;
 
 const input = document.getElementById("binIdInput");
 const lookupBtn = document.getElementById("lookupBtn");
@@ -36,6 +8,9 @@ const lookupMessage = document.getElementById("lookupMessage");
 const binInfo = document.getElementById("binInfo");
 
 async function loadBin(binId) {
+    const version = ++lookupVersion;
+    selectedBin = null;
+    binInfo.classList.add("hidden");
     const normalized = binId.trim().toUpperCase();
 
     if (!normalized) {
@@ -48,6 +23,7 @@ async function loadBin(binId) {
     try {
         const response = await fetch(`/api/bins/${encodeURIComponent(normalized)}`);
         const data = await response.json();
+        if (version !== lookupVersion) return;
 
         if (!response.ok) {
             selectedBin = null;
@@ -77,6 +53,7 @@ async function loadBin(binId) {
         lookupMessage.textContent = "Bin loaded successfully.";
 
     } catch (error) {
+        if (version !== lookupVersion) return;
         console.error("Bin lookup error:", error);
 
         selectedBin = null;
@@ -86,6 +63,12 @@ async function loadBin(binId) {
     }
 }
 
+input.addEventListener("input", () => {
+    lookupVersion++;
+    selectedBin = null;
+    binInfo.classList.add("hidden");
+    lookupMessage.textContent = "Load the bin to confirm your selection.";
+});
 lookupBtn.addEventListener("click", () => loadBin(input.value));
 
 const serviceCompleted = document.getElementById("serviceCompleted");
@@ -95,6 +78,7 @@ const noteFields = document.getElementById("serviceIncompleteExplanation");
 const noteInput = document.getElementById("driverExplanation");
 
 function updateServiceFields() {
+    noteInput.setCustomValidity("");
     const incomplete = serviceCompleted.value == "No";
 
     reasonFields.hidden = !incomplete;
@@ -122,6 +106,12 @@ updateServiceFields();
 
 document.getElementById("serviceForm").addEventListener("submit", (event) => {
   event.preventDefault();
+  if (saving) return;
+  const form = event.target;
+  const driverInput = document.getElementById("driver");
+  driverInput.setCustomValidity(driverInput.value.trim() ? "" : "Enter your name.");
+  noteInput.setCustomValidity(noteInput.required && !noteInput.value.trim() ? "Explain what happened." : "");
+  if (!form.reportValidity()) return;
 
   if (!selectedBin) {
     document.getElementById("submitMessage").textContent = "Load a bin before submitting a service record.";
@@ -132,7 +122,7 @@ document.getElementById("serviceForm").addEventListener("submit", (event) => {
 
   const record = {
     binId: selectedBin.id,
-    driver: document.getElementById("driver").value,
+    driver: document.getElementById("driver").value.trim(),
     dateTime: new Date().toLocaleString(),
     fullness: Number(fullnessText.replace("%", "")),
     contamination: document.getElementById("contamination").value,
@@ -144,16 +134,29 @@ document.getElementById("serviceForm").addEventListener("submit", (event) => {
     comments: document.getElementById("comments").value
   };
 
+    const submittedBinId = selectedBin.id;
+    const stamp = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+    }).formatToParts(new Date());
+    const part = type => stamp.find(p => p.type === type).value;
+    const campusDate = `${part("year")}-${part("month")}-${part("day")}`;
+    const campusTime = `${part("hour")}:${part("minute")}`;
+    saving = true;
+    const controls = [...form.elements, input, lookupBtn];
+    const disabledBefore = controls.map(control => control.disabled);
+    controls.forEach(control => { control.disabled = true; });
+    document.getElementById("submitMessage").textContent = "Saving service record…";
     fetch("/api/service-records", {
         method: "POST",
         headers: {
             "Content-Type": "application/json"
         },
         body: JSON.stringify({
-            bin_id: selectedBin.id,
+            bin_id: submittedBinId,
             driver: record.driver,
-            date: new Date().toISOString().split("T")[0],
-            time: new Date().toTimeString().slice(0, 5),
+            date: campusDate,
+            time: campusTime,
             fullness: record.fullness,
             contamination: record.contamination,
             overflow: record.overflow,
@@ -172,26 +175,8 @@ document.getElementById("serviceForm").addEventListener("submit", (event) => {
             }
 
             if (data.success) {
-
-                // Keep the instant dashboard update
-                serviceRecords.push({
-                    service_id: data.service_id,
-                    bin_id: selectedBin.id,
-                    driver: record.driver,
-                    fullness: record.fullness,
-                    contamination: record.contamination,
-                    overflow: record.overflow,
-                    service_completed: record.serviceCompleted,
-                    not_serviced_reason: record.notServicedReason,
-                    not_serviced_explanation: record.notServicedExplanation,
-                    damaged: record.damaged,
-                    comments: record.comments
-                });
-
-                updateDashboard();
-
                 document.getElementById("submitMessage").textContent =
-                    `Service record saved for ${selectedBin.id}.`;
+                    `Service record saved for ${submittedBinId}.`;
 
                 event.target.reset();
                 updateServiceFields();
@@ -200,35 +185,13 @@ document.getElementById("serviceForm").addEventListener("submit", (event) => {
         .catch(error => {
             console.error("Submit error:", error);
             document.getElementById("submitMessage").textContent =
-                "Could not submit the record. Please try again.";
+                "Could not confirm the save. Check Records before submitting again.";
+        }).finally(() => {
+            saving = false;
+            controls.forEach((control, index) => { control.disabled = disabledBefore[index]; });
+            updateServiceFields();
         });
 });
-
-function updateDashboard() {
-    document.getElementById("pickupCount").textContent =
-        serviceRecords.length;
-
-    if (serviceRecords.length === 0) {
-        document.getElementById("avgFullness").textContent = "0%";
-        document.getElementById("overflowCount").textContent = "0";
-        document.getElementById("contaminationCount").textContent = "0";
-        return;
-    }
-
-    const avg =
-        serviceRecords.reduce((sum, record) => {
-            return sum + Number(record.fullness);
-        }, 0) / serviceRecords.length;
-
-    document.getElementById("avgFullness").textContent =
-        `${Math.round(avg)}%`;
-
-    document.getElementById("overflowCount").textContent =
-        serviceRecords.filter(record => record.overflow === "Yes").length;
-
-    document.getElementById("contaminationCount").textContent =
-        serviceRecords.filter(record => record.contamination === "Yes").length;
-}
 
 // Supports demo QR-style links such as:
 // index.html?bin=BIN003
@@ -239,3 +202,7 @@ if (binFromUrl) {
   input.value = binFromUrl;
   loadBin(binFromUrl);
 }
+
+// Clear custom errors as the driver corrects the fields.
+document.getElementById("driver").addEventListener("input", event => event.target.setCustomValidity(""));
+noteInput.addEventListener("input", () => noteInput.setCustomValidity(""));

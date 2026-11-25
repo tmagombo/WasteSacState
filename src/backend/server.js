@@ -208,7 +208,7 @@ app.get("/api/bins", async (req, res) => {
 app.post("/api/service-records", async (req, res) => {
     const record = req.body;
 
-        if (!record || typeof record !== "object" || Array.isArray(record)) {
+    if (!record || typeof record !== "object" || Array.isArray(record)) {
         return res.status(400).json({
             success: false,
             message: "Invalid form data."

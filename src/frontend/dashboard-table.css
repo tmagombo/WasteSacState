@@ -1,0 +1,72 @@
+/* Scroll only the dashboard overview table, keeping filters outside. */
+.dashboard-table-scroll {
+    max-height: 450px;
+    overflow: auto;
+}
+
+.dashboard-table-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #eef7f2;
+    box-shadow: 0 1px 0 #c9d0cc;
+}
+
+.dashboard-table-scroll:focus-visible {
+    outline: 3px solid #d8b25c;
+    outline-offset: 3px;
+}
+
+@media print {
+    .dashboard-table-scroll { max-height: none; overflow: visible; }
+    .dashboard-table-scroll thead th { position: static; }
+}
+
+/* Keep the records filter checkbox immediately to the right of its label. */
+.dashboard-page .dashboard-table-tools .dashboard-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    cursor: pointer;
+}
+
+.dashboard-page .dashboard-check input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    margin: 0;
+    padding: 0;
+    accent-color: #0f6b4c;
+    order: 1;
+}
+
+/* Compact top-pickup result; overrides the previous comparison-chart layout. */
+.dashboard-page #pickupRankings li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 16px;
+    margin: 12px 0;
+}
+.dashboard-page #pickupRankings .pickup-leader-name {
+    color: #12503a;
+    font-size: 1.1rem;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+.dashboard-page #pickupRankings span {
+    color: #344b40;
+}
+
+/* Separate the search, sort and checkbox rows. */
+.dashboard-page .dashboard-table-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+}
+
+.dashboard-page .dashboard-table-tools > label {
+    min-width: 0;
+    margin: 0;
+}
