@@ -409,12 +409,20 @@ th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e5e7eb; }
 .dashboard-page .stat-incomplete.has-incomplete { background: #fff1f2; border-top-color: #dc2626; }
 .dashboard-page .stat-incomplete.has-incomplete span { color: #b91c1c; }
 .dashboard-page .dashboard-table-tools { margin: 20px 0 12px; }
-.dashboard-page #tableResults, .dashboard-page #tableMessage { font-size: .85rem; line-height: 1.6; }
+/* Small grey notes in every dashboard card (was only the Buildings table's two notes). */
+.dashboard-page .card p.muted { font-size: .85rem; line-height: 1.6; }
+/* Over/underserviced totals: same green and red as the stat numbers. */
+.dashboard-page .cost-saving { color: #0f6b4c; font-weight: bold; }
+.dashboard-page .cost-increase { color: #b91c1c; font-weight: bold; }
 .dashboard-page #backToCampus { background: #eef7f2; color: #043927; }
-.dashboard-page #overviewTableHead th { white-space: nowrap; padding: 14px; }
-.dashboard-page #overviewTableBody td { vertical-align: middle; padding: 16px 14px; }
-.dashboard-page #overviewTableBody tr:hover { background: #f8fbf9; }
-.dashboard-page #overviewTableBody td:first-child { font-weight: bold; color: #043927; }
+.dashboard-page #overviewTableHead th,
+.dashboard-page #servicingTableHead th { white-space: nowrap; padding: 14px; }
+.dashboard-page #overviewTableBody td,
+.dashboard-page #servicingTableBody td { vertical-align: middle; padding: 16px 14px; }
+.dashboard-page #overviewTableBody tr:hover,
+.dashboard-page #servicingTableBody tr:hover { background: #f8fbf9; }
+.dashboard-page #overviewTableBody td:first-child,
+.dashboard-page #servicingTableBody td:first-child { font-weight: bold; color: #043927; }
 .dashboard-page #overviewTableBody summary { cursor: pointer; color: #0f6b4c; font-weight: bold; }
 .dashboard-page #overviewTableBody details p { max-width: 320px; margin: 10px 0; line-height: 1.5; overflow-wrap: anywhere; }
 .dashboard-page :disabled { opacity: .6; cursor: not-allowed; }
@@ -429,4 +437,33 @@ th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e5e7eb; }
 }
 @media (max-width: 400px) {
     .dashboard-page .stats { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Graphs page: fullness and waste-stream charts side by side, then the
+   two Service Issues charts side by side inside their card. */
+.graphs-row {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    column-gap: 20px;
+}
+.graphs-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+}
+/* Small grey summary lines, same size as the dashboard's notes. */
+.graphs-page .card p.muted { font-size: .85rem; line-height: 1.6; }
+/* Monthly total in the Estimated Costs summary: same green as the dashboard's savings. */
+.cost-total { color: #0f6b4c; font-weight: bold; }
+/* Chart.js fills this box, so every chart is the same height. */
+.chart-box {
+    position: relative;
+    height: 320px;
+}
+/* Breakpoints allow for the 232px side panel, like the dashboard's stat boxes. */
+@media (max-width: 1150px) {
+    .graphs-row { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+    .graphs-pair { grid-template-columns: minmax(0, 1fr); }
 }

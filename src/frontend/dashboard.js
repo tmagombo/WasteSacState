@@ -93,7 +93,8 @@ async function loadDashboard() {
             location: String(row["Exact Bin Location"] ?? row["Bin Location"] ?? "").trim(),
             wasteStream: String(row["Waste Stream"] ?? "").trim(),
             container: String(row["Container Size"] ?? "").trim(),
-            active: String(row["Active"] ?? "").trim().toLowerCase() === "yes"
+            active: String(row["Active"] ?? "").trim().toLowerCase() === "yes",
+            pickupsPerWeek: getPickupsPerWeek(row["Current Pickup Frequency / Week"])
         }));
 
         serviceRecords = serviceRows;
@@ -435,6 +436,9 @@ function updateSummary() {
 
     updateOverviewTable(matchingBins, matchingRecords);
     renderRankings(matchingBins, matchingRecords);
+    renderCosts(matchingBins, matchingRecords);
+    renderServiceSuggestions(matchingBins);
+    renderServiceIssues(matchingRecords);
 }
 
 buildingFilter.addEventListener("change", () => selectBuilding(buildingFilter.value));
@@ -483,4 +487,214 @@ function renderRankings(selectedBins, records) {
         (leaders.length ? (leaders.length > 1 ? "Tied for the most completed pickups. " : "") +
             "Within the selected date range and waste stream." : "No completed pickups in this selection.") +
         (unmatched ? ` ${unmatched} completed records could not be matched to a ${buildingView ? "bin" : "building"} and are excluded here.` : "");
+}
+
+//fill in estimated costs card for the current selection
+function renderCosts(selectedBins, records) {
+    const buildingView = buildingFilter.value !== "";
+
+    //add up each bins monthly cost and count the bins unable to be priced
+    //campus view groups costs by building
+    //building view keeps each bin separate
+    let monthlyTotal = 0;
+    let excluded = 0;
+    const costs = new Map();
+
+    for (const bin of selectedBins) {
+        const cost = getMonthlyCost(bin);
+        if (cost === null) {
+            excluded++;
+            continue;
+        }
+        monthlyTotal += cost;
+        const name = buildingView ? bin.id : bin.building;
+        costs.set(name, (costs.get(name) || 0) + cost);
+    }
+
+    //charge each completed pickup in the date range at the bin's price
+    const prices = new Map(selectedBins.map(bin => [bin.id, getPricePerPickup(bin)]));
+    let recordedTotal = 0;
+
+    for (const record of records) {
+        if (String(record.service_completed).trim().toLowerCase() !== "yes") continue;
+        recordedTotal += prices.get(getRecordBinId(record)) || 0;
+    }
+
+    //find highest monthly cost keep tie
+    const highest = Math.max(0, ...costs.values());
+    const leaders = [...costs]
+        .filter(([, cost]) => cost === highest)
+        .map(([name]) => name)
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true}));
+
+    document.getElementById("monthlyCost").textContent = formatMoney(monthlyTotal);
+    document.getElementById("recordedCost").textContent = formatMoney(recordedTotal);
+    document.getElementById("topCostLabel").textContent = buildingView ? "Highest-Cost Bin" : "Highest-Cost Building";
+    document.getElementById("topCostAmount").textContent = leaders.length > 0 ? formatMoney(highest) : "-";
+    document.getElementById("topCostName").textContent = 
+        leaders.length === 0 ? "No priced bins in this selection" :
+        leaders.length === 1 ? `${leaders[0]}, per month` :
+        `Tied: ${leaders[0]} and ${leaders.length - 1} more, each per month`;
+    document.getElementById("excludedBins").textContent = excluded;
+}
+
+//over and underserviced bins
+//uses the last 8 weeks of pickups (SERVICE_WINDOW_WEEKS in servicing.js), not the date range filter
+function renderServiceSuggestions(selectedBins) {
+    //start of the window: midnight, 8 weeks ago
+    const windowStart = new Date();
+    windowStart.setHours(0, 0, 0, 0);
+    windowStart.setDate(windowStart.getDate() - SERVICE_WINDOW_WEEKS * 7);
+
+    //collect each bin's fullness readings from completed pickups in the window
+    const readings = new Map();
+    for (const record of serviceRecords) {
+        if (String(record.service_completed).trim().toLowerCase() !== "yes")
+            continue;
+
+        const recordedAt = getRecordDate(record);
+        if (!Number.isFinite(recordedAt.getTime()) || recordedAt < windowStart)
+            continue;
+
+        const fullness = String(record.fullness ?? "").trim();
+        const value = Number(fullness);
+        if (fullness === "" || !Number.isFinite(value) || value < 0 || value > 100)
+            continue;
+
+        const id = getRecordBinId(record);
+        if (!readings.has(id)) {
+            readings.set(id, []);
+        }
+        readings.get(id).push(value)
+    }
+
+    //judge each bin in the selection and keep the ones that need a change
+    const suggestions = [];
+    for (const bin of selectedBins) {
+        const binReadings = readings.get(bin.id) || [];
+        const status = getServiceStatus(binReadings);
+        if (status === null) continue;
+
+        const suggested = getSuggestedPickups(status, bin.pickupsPerWeek);
+        suggestions.push(
+            {
+                bin, status, median: getMedian(binReadings), suggested, change: getMonthlyChange(bin, suggested)
+            }
+        );
+    }
+
+    //overserviced first, then by binID
+    suggestions.sort((a,b) =>
+        a.status.localeCompare(b.status) || a.bin.id.localeCompare(b.bin.id, undefined, { numeric: true })
+    );
+
+    // one table row per bin
+    const body = document.getElementById("servicingTableBody");
+    body.replaceChildren();
+    for (const { bin, status, median, suggested, change } of suggestions) {
+        const row = document.createElement("tr");
+        addCell(row, bin.id);
+        addCell(row, bin.building);
+        addCell(row, status === "over" ? "Overserviced" : "Underserviced");
+        addCell(row, `${median}%`);
+        addCell(row,
+            suggested === null ? "No schedule listed" :
+            suggested === bin.pickupsPerWeek ? `${suggested}` :
+            `${bin.pickupsPerWeek} → ${suggested}`);
+
+        const changeCell = addCell(row,
+            change === null ? getNoPriceReason(bin) :
+            (change > 0 ? "+" : "") + formatMoney(change));
+
+        // Savings in green, extra cost in red (same classes as the note below the table)
+        if (change < 0) changeCell.className = "cost-saving";
+        if (change > 0) changeCell.className = "cost-increase";
+
+        body.appendChild(row);
+    }
+
+    //totals
+    const over = suggestions.filter(item => item.status === "over");
+    const under = suggestions.filter(item => item.status === "under");
+    const sumChanges = list => list.reduce((sum, item) => sum + (item.change || 0), 0);
+    const plural = count => `${count} bin${count === 1 ? "" : "s"}`;
+    const note = document.getElementById("servicingNote");
+
+    if (suggestions.length === 0) {
+        note.textContent = `No bins in this selection were over or underserviced in the last ${SERVICE_WINDOW_WEEKS} weeks.`;
+        return;
+    }
+    // Wrap a phrase in a <span> so CSS can color it (savings green, extra cost red)
+    const highlight = (text, className) => {
+        const span = document.createElement("span");
+        span.className = className;
+        span.textContent = text;
+        return span;
+    };
+
+    note.replaceChildren(
+        `Overserviced: ${plural(over.length)}, `,
+        highlight(`saving about ${formatMoney(Math.abs(sumChanges(over)))}/month`, "cost-saving"),
+        " with one fewer pickup a week. ",
+        `Underserviced: ${plural(under.length)}, `,
+        highlight(`adding about ${formatMoney(sumChanges(under))}/month`, "cost-increase"),
+        " with one more pickup a week. ",
+        "Carts (no contract price) and roll-offs (priced by weight) aren't in these totals."
+    );
+
+}
+
+//service issues card: contamination, overflow, damaged bins and why pickups weren't done
+//follows all three filters, like Collection Summary
+function renderServiceIssues(records) {
+    const answer = value => String(value ?? "").trim().toLowerCase();
+
+    // Part 1: share of pickups where the driver answered "Yes", skipping blank answers
+    const showRate = (field, rateId, detailId, issue) => {
+        const answered = records.filter(record => ["yes", "no"].includes(answer(record[field])));
+        const flagged = answered.filter(record => answer(record[field]) === "yes");
+        const rate = document.getElementById(rateId);
+        const detail = document.getElementById(detailId);
+
+        if (answered.length === 0) {
+            rate.textContent = "No data";
+            detail.textContent = "No pickups in this selection";
+            return;
+        }
+        rate.textContent = `${Math.round(flagged.length / answered.length * 100)}%`;
+        detail.textContent = `${flagged.length} of ${answered.length} pickups ${issue}`;
+    };
+    showRate("contamination", "contaminationRate", "contaminationDetail", "had contamination");
+    showRate("overflow", "overflowRate", "overflowDetail", "had material outside the bin");
+
+    // Part 2: count each damaged bin once, even if drivers reported it more than once
+    const damagedBins = new Set(
+        records.filter(record => answer(record.damaged) === "yes").map(getRecordBinId)
+    );
+    document.getElementById("damagedCount").textContent = damagedBins.size;
+
+    // Part 3: most common reason a pickup wasn't done, keeping ties (same idea as renderRankings)
+    const incomplete = records.filter(isIncomplete);
+    const reasons = new Map();
+    for (const record of incomplete) {
+        const reason = answer(record.not_serviced_reason);
+        if (reason) reasons.set(reason, (reasons.get(reason) || 0) + 1);
+    }
+    const most = Math.max(0, ...reasons.values());
+    const leaders = [...reasons]
+        .filter(([, count]) => count === most)
+        .map(([reason]) => reason[0].toUpperCase() + reason.slice(1));
+
+    const count = document.getElementById("topReasonCount");
+    const name = document.getElementById("topReasonName");
+    if (incomplete.length === 0) {
+        count.textContent = "-";
+        name.textContent = "No incomplete services in this selection";
+    } else if (leaders.length === 0) {
+        count.textContent = "-";
+        name.textContent = "No reasons recorded";
+    } else {
+        count.textContent = most;
+        name.textContent = `${leaders.join(" / ")}, out of ${incomplete.length} incomplete services`;
+    }
 }

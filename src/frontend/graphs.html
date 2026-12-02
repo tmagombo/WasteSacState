@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="navigation.css" />
     <script src="navigation.js" defer></script>
 </head>
-<body>
+<body class="graphs-page">
     <header class="topbar">
         <div>
             <h1>Graphs</h1>
@@ -19,42 +19,73 @@
     </header>
 
     <main class="container">
-        <section class="card">
-            <h2>About This Page</h2>
-            <p class="muted">
-                The bar chart displays average fullness for each bin,
-                ordered from fullest to least full. The pie chart shows
-                the percentage of matched service records by the waste
-                stream assigned to each bin in the inventory.
+        <!-- The two charts sit side by side (they stack on narrow screens). -->
+        <div class="graphs-row">
+            <section class="card">
+                <h2>Top 15 Bin Fullness</h2>
+                <label for="fullnessFilter">Choose which bins to display:</label>
+                <select id="fullnessFilter">
+                    <option value="most">15 Most Full</option>
+                    <option value="least">15 Least Full</option>
+                </select>
+                <p id="barSummary" class="muted">
+                    Loading bin fullness data...
+                </p>
+                <div class="chart-box">
+                    <canvas id="fullnessChart"></canvas>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2>Waste Stream Percentages</h2>
+                <p id="pieSummary" class="muted">
+                    Loading waste-stream data...
+                </p>
+                <div class="chart-box">
+                    <canvas id="pieChart"></canvas>
+                </div>
+                <p id="chartError" class="muted" role="status"></p>
+            </section>
+        </div>
+
+        <!-- The dashboard's Service Issues card links here (graphs.html#service-issues). -->
+        <section class="card" id="service-issues">
+            <h2>Service Issues</h2>
+            <p id="issuesSummary" class="muted">
+                Loading service issue data...
             </p>
+            <div class="graphs-pair">
+                <div class="chart-box">
+                    <canvas id="issueRateChart"></canvas>
+                </div>
+                <div class="chart-box">
+                    <canvas id="reasonChart"></canvas>
+                </div>
+            </div>
         </section>
 
-        <section class="card">
-            <h2>Top 15 Bin Fullness</h2>
-            <label for="fullnessFilter">Choose which bins to display:</label>
-            <select id="fullnessFilter">
-                <option value="most">15 Most Full</option>
-                <option value="least">15 Least Full</option>
-            </select>
-            <p id="barSummary" class="muted">
-                Loading bin fullness data...
+        <!-- The dashboard's Estimated Costs card links here (graphs.html#estimated-costs). -->
+        <section class="card" id="estimated-costs">
+            <h2>Estimated Costs</h2>
+            <p id="costSummary" class="muted">
+                Loading cost estimates...
             </p>
-            <canvas id="fullnessChart"></canvas>
-        </section>
-
-        <section class="card">
-            <h2>Waste Stream Percentages</h2>
-            <p id="pieSummary" class="muted">
-                Loading waste-stream data...
-            </p>
-            <canvas id="pieChart"></canvas>
-            <p id="chartError" class="muted" role="status"></p>
+            <div class="graphs-pair">
+                <div class="chart-box">
+                    <canvas id="costBuildingChart"></canvas>
+                </div>
+                <div class="chart-box">
+                    <canvas id="costStreamChart"></canvas>
+                </div>
+            </div>
         </section>
     </main>
 
     <!-- Chart.js and percentage-label plugin -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+    <!-- Same contract prices as the dashboard's Estimated Costs card -->
+    <script src="pricing.js"></script>
 
     <script>
             // API endpoints
@@ -99,6 +130,336 @@ function normalizeId(value) {
                 "Unable to display waste-stream percentages.";
               document.getElementById("barSummary").textContent =
                 "Unable to display average bin fullness.";
+              document.getElementById("issuesSummary").textContent =
+                "Unable to display service issues.";
+              document.getElementById("costSummary").textContent =
+                "Unable to display cost estimates.";
+            }
+
+            // ----------------------------------------------------
+            // Service issues: contamination and overflow rates by
+            // waste stream, and why pickups weren't done.
+            // Uses every recorded pickup (this page has no filters).
+            // ----------------------------------------------------
+
+            let issueRateChartInstance = null;
+            let reasonChartInstance = null;
+
+            function renderServiceIssueCharts(serviceRows, binToStream) {
+              const answer = value => String(value ?? "").trim().toLowerCase();
+              const capitalize = text => text[0].toUpperCase() + text.slice(1);
+
+              // 1. Share of each stream's pickups marked "Yes" (blank answers skipped)
+              const streams = [...new Set(binToStream.values())].sort();
+              const matched = serviceRows.filter(record =>
+                binToStream.has(normalizeId(record.bin_id))
+              );
+              const rateFor = (stream, field) => {
+                const answered = matched.filter(record =>
+                  binToStream.get(normalizeId(record.bin_id)) === stream &&
+                  ["yes", "no"].includes(answer(record[field]))
+                );
+                const flagged = answered.filter(record => answer(record[field]) === "yes").length;
+                return {
+                  flagged,
+                  answered: answered.length,
+                  rate: answered.length ? flagged / answered.length * 100 : 0
+                };
+              };
+              const rates = [
+                // Site green and gold (same as the stat numbers and the side panel's accent)
+                { label: "Contamination", color: "#0f6b4c", values: streams.map(s => rateFor(s, "contamination")) },
+                { label: "Overflow", color: "#d8b25c", values: streams.map(s => rateFor(s, "overflow")) }
+              ];
+
+              // Axis top: the highest rate plus room for its label, rounded up
+              // to the next 5%, but never past 100% (rates can't go higher)
+              const highestRate = Math.max(
+                0, ...rates.flatMap(set => set.values.map(value => value.rate))
+              );
+              const axisTop = Math.min(100, Math.max(10, Math.ceil(highestRate * 1.15 / 5) * 5));
+
+              // A bar that nearly fills the capped chart gets its label just inside its
+              // top instead of above it, where it would run into the legend
+              const nearTop = context => context.dataset.data[context.dataIndex] / axisTop > 0.9;
+
+              if (issueRateChartInstance) {
+                issueRateChartInstance.destroy();
+              }
+
+              issueRateChartInstance = new Chart(
+                document.getElementById("issueRateChart"),
+                {
+                  type: "bar",
+                  data: {
+                    labels: streams,
+                    datasets: rates.map(set => ({
+                      label: set.label,
+                      data: set.values.map(value => value.rate),
+                      backgroundColor: set.color
+                    }))
+                  },
+                  plugins: [ChartDataLabels],
+                  options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                      title: {
+                        display: true,
+                        text: "Contamination and Overflow by Waste Stream"
+                      },
+                      tooltip: {
+                        callbacks: {
+                          label: context => {
+                            const { flagged, answered } =
+                              rates[context.datasetIndex].values[context.dataIndex];
+                            return `${context.dataset.label}: ${Math.round(context.raw)}% ` +
+                              `(${flagged} of ${answered} pickups)`;
+                          }
+                        }
+                      },
+                      datalabels: {
+                        anchor: "end",
+                        align: context => nearTop(context) ? "start" : "end",
+                        // Inside a bar: white on green, dark green on gold
+                        color: context =>
+                          !nearTop(context) ? "#333333" :
+                          context.datasetIndex === 0 ? "#ffffff" : "#043927",
+                        formatter: value => `${Math.round(value)}%`,
+                        font: { weight: "bold" }
+                      }
+                    },
+                    scales: {
+                      y: {
+                        beginAtZero: true,
+                        max: axisTop,
+                        ticks: { callback: value => `${value}%` },
+                        title: { display: true, text: "Share of pickups" }
+                      }
+                    }
+                  }
+                }
+              );
+
+              // 2. Reasons given for incomplete services, most common first
+              const incomplete = serviceRows.filter(record =>
+                answer(record.service_completed) === "no"
+              );
+              const reasonCounts = new Map();
+              for (const record of incomplete) {
+                const reason = answer(record.not_serviced_reason);
+                const label = reason ? capitalize(reason) : "Not recorded";
+                reasonCounts.set(label, (reasonCounts.get(label) || 0) + 1);
+              }
+              const reasons = [...reasonCounts].sort((a, b) => b[1] - a[1]);
+
+              if (reasonChartInstance) {
+                reasonChartInstance.destroy();
+              }
+
+              reasonChartInstance = new Chart(
+                document.getElementById("reasonChart"),
+                {
+                  type: "bar",
+                  data: {
+                    labels: reasons.map(([label]) => label),
+                    datasets: [{
+                      label: "Incomplete services",
+                      data: reasons.map(([, count]) => count),
+                      backgroundColor: "#0f6b4c"
+                    }]
+                  },
+                  plugins: [ChartDataLabels],
+                  options: {
+                    indexAxis: "y",
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                      title: {
+                        display: true,
+                        text: "Why Pickups Weren't Done"
+                      },
+                      legend: { display: false },
+                      datalabels: {
+                        anchor: "end",
+                        align: "end",
+                        color: "#333333",
+                        font: { weight: "bold" }
+                      }
+                    },
+                    scales: {
+                      x: {
+                        beginAtZero: true,
+                        grace: "10%",
+                        ticks: { precision: 0 },
+                        title: { display: true, text: "Incomplete services" }
+                      }
+                    }
+                  }
+                }
+              );
+
+              document.getElementById("issuesSummary").textContent =
+                `Based on ${matched.length} pickups matched to a waste stream and ` +
+                `${incomplete.length} incomplete services, across all recorded history.`;
+            }
+
+            // ----------------------------------------------------
+            // Estimated costs: monthly cost by building (top 10) and
+            // by waste stream. Uses pricing.js, so the numbers match
+            // the dashboard's Estimated Costs card.
+            // ----------------------------------------------------
+
+            let costBuildingChartInstance = null;
+            let costStreamChartInstance = null;
+
+            function renderCostCharts(inventoryRows) {
+              // Same bin fields the dashboard builds, so pricing.js works on them
+              const bins = inventoryRows.map(row => ({
+                building: String(row["Building / Service Location"] ?? "").trim(),
+                wasteStream: String(row["Waste Stream"] ?? "").trim(),
+                container: String(row["Container Size"] ?? "").trim(),
+                pickupsPerWeek: getPickupsPerWeek(row["Current Pickup Frequency / Week"])
+              }));
+
+              // 1. Add up each priced bin's monthly cost by building and by stream
+              const byBuilding = new Map();
+              const byStream = new Map();
+              let total = 0;
+              let counted = 0;
+              for (const bin of bins) {
+                const cost = getMonthlyCost(bin);
+                if (cost === null) continue;
+                total += cost;
+                counted++;
+                byBuilding.set(bin.building, (byBuilding.get(bin.building) || 0) + cost);
+                byStream.set(bin.wasteStream, (byStream.get(bin.wasteStream) || 0) + cost);
+              }
+              const topBuildings = [...byBuilding].sort((a, b) => b[1] - a[1]).slice(0, 10);
+              const streams = [...byStream].sort((a, b) => b[1] - a[1]);
+              const share = value => total ? Math.round(value / total * 100) : 0;
+              const tooltipLabel = context =>
+                `${formatMoney(context.raw)}/month (${share(context.raw)}% of the total)`;
+
+              // 2. Top 10 buildings, as horizontal bars so the names stay readable
+              if (costBuildingChartInstance) {
+                costBuildingChartInstance.destroy();
+              }
+
+              costBuildingChartInstance = new Chart(
+                document.getElementById("costBuildingChart"),
+                {
+                  type: "bar",
+                  data: {
+                    labels: topBuildings.map(([name]) =>
+                      name.length > 18 ? name.slice(0, 17) + "…" : name
+                    ),
+                    datasets: [{
+                      label: "Estimated monthly cost",
+                      data: topBuildings.map(([, cost]) => cost),
+                      backgroundColor: "#0f6b4c"
+                    }]
+                  },
+                  plugins: [ChartDataLabels],
+                  options: {
+                    indexAxis: "y",
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                      title: {
+                        display: true,
+                        text: "Top 10 Buildings by Monthly Cost"
+                      },
+                      legend: { display: false },
+                      tooltip: {
+                        callbacks: {
+                          title: items => topBuildings[items[0].dataIndex][0],
+                          label: tooltipLabel
+                        }
+                      },
+                      datalabels: {
+                        anchor: "end",
+                        align: "end",
+                        color: "#333333",
+                        formatter: value => formatMoney(value),
+                        font: { weight: "bold" }
+                      }
+                    },
+                    scales: {
+                      x: {
+                        beginAtZero: true,
+                        grace: "20%",
+                        ticks: { callback: value => formatMoney(value) },
+                        title: { display: true, text: "Per month" }
+                      }
+                    }
+                  }
+                }
+              );
+
+              // 3. Each waste stream's share of the total
+              if (costStreamChartInstance) {
+                costStreamChartInstance.destroy();
+              }
+
+              costStreamChartInstance = new Chart(
+                document.getElementById("costStreamChart"),
+                {
+                  type: "bar",
+                  data: {
+                    labels: streams.map(([stream]) => stream),
+                    datasets: [{
+                      label: "Estimated monthly cost",
+                      data: streams.map(([, cost]) => cost),
+                      backgroundColor: "#0f6b4c",
+                      // Keep the 3 bars from stretching across the whole chart
+                      maxBarThickness: 70
+                    }]
+                  },
+                  plugins: [ChartDataLabels],
+                  options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                      title: {
+                        display: true,
+                        text: "Monthly Cost by Waste Stream"
+                      },
+                      legend: { display: false },
+                      tooltip: {
+                        callbacks: { label: tooltipLabel }
+                      },
+                      datalabels: {
+                        anchor: "end",
+                        align: "end",
+                        color: "#333333",
+                        formatter: value => `${formatMoney(value)} (${share(value)}%)`,
+                        font: { weight: "bold" }
+                      }
+                    },
+                    scales: {
+                      y: {
+                        beginAtZero: true,
+                        grace: "15%",
+                        ticks: { callback: value => formatMoney(value) },
+                        title: { display: true, text: "Per month" }
+                      }
+                    }
+                  }
+                }
+              );
+
+              // The monthly total goes in a <span> so CSS can make it green
+              const totalText = document.createElement("span");
+              totalText.className = "cost-total";
+              totalText.textContent = `${formatMoney(total)}/month`;
+
+              document.getElementById("costSummary").replaceChildren(
+                "About ",
+                totalText,
+                ` from ${counted} of ${bins.length} bins, using contract prices and pickup ` +
+                "schedules. Carts, roll-offs and bins with no pickup frequency aren't included."
+              );
             }
 
             async function loadAndRender() {
@@ -145,10 +506,17 @@ function normalizeId(value) {
 
                   const binToStream = new Map();
                   const binToLocation = new Map();
+                  // normalizeId drops leading zeros so IDs match ("BIN7"); keep the
+                  // inventory's own spelling ("BIN0007") for labels people read
+                  const binToDisplayId = new Map();
 
                   inventoryRows.forEach(bin => {
                       const binId = normalizeId(bin[inventoryBinCol]);
                       const stream = String(bin[wasteStreamCol] ?? "").trim();
+
+                      if (binId) {
+                          binToDisplayId.set(binId, String(bin[inventoryBinCol]).trim().toUpperCase());
+                      }
 
                       const location = inventoryLocationCol
                           ? String(bin[inventoryLocationCol] ?? "").trim()
@@ -202,7 +570,7 @@ function normalizeId(value) {
 
                 const averageFullness = Array.from(binFullness.entries())
                     .map(([binId, data]) => ({
-                        binId,
+                        binId: binToDisplayId.get(binId) || binId,
                         location: binToLocation.get(binId) || "Location unknown",
                         average: data.total / data.count,
                         hasPercent: data.hasPercent
@@ -220,9 +588,12 @@ function normalizeId(value) {
                 // 4. Render the 15 most-full or 15 least-full bins.
                 // ----------------------------------------------------
 
-                const fullnessHasPercent = averageFullness.some(
-                  bin => bin.hasPercent
-                );
+                // The driver form saves fullness as 0-100 without the % sign,
+                // so averages from 0 to 100 are percentages too
+                const fullnessHasPercent =
+                  averageFullness.some(bin => bin.hasPercent) ||
+                  (averageFullness.every(bin => bin.average >= 0 && bin.average <= 100) &&
+                    averageFullness.some(bin => bin.average > 1));
 
                 function renderFullnessChart() {
                   const filter = document.getElementById("fullnessFilter").value;
@@ -246,9 +617,12 @@ function normalizeId(value) {
                     {
                       type: "bar",
                       data: {
+                        // Shorten long locations so all 15 labels fit; the tooltip shows the full name
                         labels: displayedBins.map(bin => [
                           bin.binId,
-                          bin.location
+                          bin.location.length > 14
+                            ? bin.location.slice(0, 13) + "…"
+                            : bin.location
                         ]),
                         datasets: [{
                           label: fullnessHasPercent
@@ -268,17 +642,22 @@ function normalizeId(value) {
                       },
                       options: {
                         responsive: true,
-                        maintainAspectRatio: true,
+                        // Fill the fixed-height .chart-box instead of growing with the width
+                        maintainAspectRatio: false,
+                        // Room at the top for the value labels above the tallest bars
+                        layout: { padding: { top: 24 } },
                         plugins: {
-                          title: {
-                            display: true,
-                            text: chartTitle
-                          },
+                          // No title inside the chart: the card heading, dropdown and
+                          // summary line above it already say which bins are shown
                           legend: {
                             display: false
                           },
                           tooltip: {
                             callbacks: {
+                              title: items => {
+                                const bin = displayedBins[items[0].dataIndex];
+                                return `${bin.binId} — ${bin.location}`;
+                              },
                               label: context => {
                                 const suffix = fullnessHasPercent ? "%" : "";
                                 return `Average fullness: ${context.raw.toFixed(2)}${suffix}`;
@@ -289,8 +668,9 @@ function normalizeId(value) {
                             anchor: "end",
                             align: "end",
                             color: "#333333",
+                            // Whole numbers keep "100%" as narrow as the old "100.0"
                             formatter: value =>
-                              value.toFixed(1) + (fullnessHasPercent ? "%" : ""),
+                              fullnessHasPercent ? `${Math.round(value)}%` : value.toFixed(1),
                             font: {
                               weight: "bold"
                             }
@@ -298,6 +678,12 @@ function normalizeId(value) {
                         },
                         scales: {
                           x: {
+                            // Show every bin's label instead of skipping every other one
+                            ticks: {
+                              autoSkip: false,
+                              minRotation: 45,
+                              maxRotation: 45
+                            },
                             title: {
                               display: true,
                               text: "Bin ID and Location"
@@ -396,11 +782,13 @@ function normalizeId(value) {
 
                     options: {
                       responsive: true,
-                      maintainAspectRatio: true,
+                      // Fill the fixed-height .chart-box instead of growing with the width
+                      maintainAspectRatio: false,
 
                       plugins: {
                         legend: {
-                          position: "right"
+                          // Below the pie, so the pie keeps its size in the narrower card
+                          position: "bottom"
                         },
 
                         tooltip: {
@@ -478,6 +866,9 @@ function normalizeId(value) {
                         "measurement was missing or invalid."
                       : ""
                   ].filter(Boolean).join(" ");
+
+                renderServiceIssueCharts(serviceRows, binToStream);
+                renderCostCharts(inventoryRows);
 
                 console.log("Average bin fullness:", averageFullness);
                 console.log("Waste-stream counts:", streamCounts);
