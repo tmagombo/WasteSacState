@@ -98,6 +98,99 @@
         </section>
 
         <section class="card">
+            <div class="dashboard-section-heading">
+                <h2 id="issuesTitle">Service Issues</h2>
+                <a href="graphs.html#service-issues" class="dashboard-graphs-link">View detailed graphs</a>
+            </div>
+
+            <div class="stats">
+                <div class="stat">
+                    <small>Contamination Rate</small>
+                    <span id="contaminationRate">-</span>
+                    <p id="contaminationDetail">Pickups with contamination observed</p>
+                </div>
+
+                <div class="stat">
+                    <small>Overflow Rate</small>
+                    <span id="overflowRate">-</span>
+                    <p id="overflowDetail">Pickups with material outside the bin</p>
+                </div>
+
+                <div class="stat">
+                    <small>Damaged Bins Reported</small>
+                    <span id="damagedCount">-</span>
+                    <p>Within the selected date range</p>
+                </div>
+
+                <div class="stat">
+                    <small>Top Reason Not Serviced</small>
+                    <span id="topReasonCount">-</span>
+                    <p id="topReasonName">Within the selected date range</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="dashboard-section-heading">
+                <h2 id="costTitle">Estimated Costs</h2>
+                <a href="graphs.html#estimated-costs" class="dashboard-graphs-link">View detailed graphs</a>
+            </div>
+
+            <div class="stats">
+                <div class="stat">
+                    <small>Estimated Monthly Cost</small>
+                    <span id="monthlyCost">-</span>
+                    <p>From contract prices and pickup schedules</p>
+                </div>
+
+                <div class ="stat">
+                    <small>Cost of Recorded Pickups</small>
+                    <span id="recordedCost">-</span>
+                    <p>Completed pickups within the selected date range</p>
+                </div>
+
+                <div class ="stat">
+                    <small id="topCostLabel">Highest-Cost Building</small>
+                    <span id="topCostAmount">-</span>
+                    <p id="topCostName">Per month</p>
+                </div>
+
+                <div class="stat">
+                    <small>Bins Not Included</small>
+                    <span id="excludedBins">-</span>
+                    <p>Carts, roll-offs and bins with no pickup frequency</p>
+                </div>
+            </div>
+        </section>
+
+        <section class ="card">
+            <h2 id="servicingTitle">Over and Underserviced Bins</h2>
+            <p class ="muted">
+                Bins with at least 3 recorded pickups in the last 8 weeks, based off the median
+                fullness.
+                40% or less: pickup less often. 75% or more: pickup more often.
+            </p>
+
+            <div class="table-wrap dashboard-table-scroll" tabindex="0" role="region" aria-label="Over and underserviced bins">
+                <table>
+                    <thead id="servicingTableHead">
+                        <tr>
+                            <th scope="col">Bin ID</th>
+                            <th scope="col">Building</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Median Fullness</th>
+                            <th scope="col">Pickups Per Week</th>
+                            <th scope="col">Monthly Change</th>
+                        </tr>
+                    </thead>
+                    <tbody id="servicingTableBody"></tbody>
+                </table>
+            </div>
+
+            <p id="servicingNote" class="muted">Loading driver records...</p>
+        </section>
+
+        <section class="card">
             <h2 id="tableTitle">Buildings on Campus</h2>
             <button id="backToCampus" type="button" hidden>← All buildings</button>
             <div class="dashboard-table-tools">
@@ -140,6 +233,8 @@
     </main>
 
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<script src ="pricing.js"></script>
+<script src="servicing.js"></script>
 <script src="dashboard.js"></script>
 
 </body>

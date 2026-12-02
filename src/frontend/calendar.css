@@ -283,3 +283,10 @@
         font-size: 9px;
     }
 }
+
+/* Small grey notes and the loading status, same size as the dashboard's notes. */
+.card p.muted,
+#calendarStatus {
+    font-size: 0.85rem;
+    line-height: 1.6;
+}

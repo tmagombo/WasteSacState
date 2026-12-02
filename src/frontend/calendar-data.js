@@ -10,7 +10,8 @@
         if (!source) {
             return { days: [], known: false };
         }
-        // Accept explicit day lists only. Ambiguous ranges/seasonal/alternate-week rules are not guessed.
+        // Accept day lists ("MON/WED/FRI") and simple ranges ("MON-FRI", "MON-SAT").
+        // Seasonal or alternate-week rules are not guessed.
         const tokens = source.split(/[\s,;/&]+/).filter(Boolean);
         const names = {
             SUNDAY: 0,
@@ -30,10 +31,27 @@
             SATURDAY: 6,
             SAT: 6,
         };
-        if (tokens.some((token) => !Object.hasOwn(names, token))) {
-            return { days: [], known: false };
+        const found = [];
+        for (const token of tokens) {
+            if (Object.hasOwn(names, token)) {
+                found.push(names[token]);
+                continue;
+            }
+            // "MON-FRI" = every day from Monday through Friday
+            const [first, last, extra] = token.split("-");
+            if (
+                extra !== undefined ||
+                !Object.hasOwn(names, first) ||
+                !Object.hasOwn(names, last) ||
+                names[first] > names[last]
+            ) {
+                return { days: [], known: false };
+            }
+            for (let day = names[first]; day <= names[last]; day++) {
+                found.push(day);
+            }
         }
-        return { days: [...new Set(tokens.map((token) => names[token]))], known: true };
+        return { days: [...new Set(found)], known: true };
     }
 
     function bins(rows) {
@@ -123,11 +141,9 @@
             }
             if (incompleteBins.length || (date < today && outstanding.length)) {
                 state = "problem";
-            } else if (
-                scheduled.length &&
-                scheduledCompleted === scheduled.length &&
-                !unknownSchedules
-            ) {
+            } else if (scheduled.length && scheduledCompleted === scheduled.length) {
+                // Bins with no schedule were never due, so they don't block this
+                // (the status line above the calendar counts them separately)
                 state = "complete";
                 labels.push("All scheduled collected");
             }

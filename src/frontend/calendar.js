@@ -113,7 +113,13 @@
             list.append(item);
         }
 
-        if (selected <= today && (summary.incompleteBins.length || summary.outstanding.length)) {
+        // Today's outstanding bins are still pending (see the legend), so they get their
+        // own list instead of being shown as problems under "Needs attention"
+        const isToday = selected === today;
+        if (
+            selected <= today &&
+            (summary.incompleteBins.length || (!isToday && summary.outstanding.length))
+        ) {
             host.append(node("h4", "Needs attention"));
             const problems = node("ul", undefined, "day-problems");
             for (const item of summary.incompleteBins) {
@@ -134,16 +140,25 @@
                     `Incomplete: ${[...new Set(reasons)].join("; ") || "Reason not recorded"}`,
                 );
             }
-            for (const bin of summary.outstanding) {
-                addBinItem(
-                    problems,
-                    bin,
-                    selected < today
-                        ? "Unconfirmed: no completed or incomplete service recorded."
-                        : "Pending: no completed or incomplete service recorded yet.",
-                );
+            if (!isToday) {
+                for (const bin of summary.outstanding) {
+                    addBinItem(
+                        problems,
+                        bin,
+                        "Unconfirmed: no completed or incomplete service recorded.",
+                    );
+                }
             }
             host.append(problems);
+        }
+
+        if (isToday && summary.outstanding.length) {
+            host.append(node("h4", "Still pending today"));
+            const pending = node("ul");
+            for (const bin of summary.outstanding) {
+                addBinItem(pending, bin, "Pending: no completed or incomplete service recorded yet.");
+            }
+            host.append(pending);
         }
 
         host.append(node("h4", "Expected from current schedule"));
@@ -219,10 +234,8 @@
             p.count === 1
                 ? monthName(p.year, p.month)
                 : `${monthName(p.year, p.month)} – ${monthName(p.year, p.month + p.count - 1)}`;
-        const months = [];
         for (let offset = 0; offset < p.count; offset++) {
-            const m = p.month + offset,
-                prefix = D.dateKey(p.year, m, 1).slice(0, 7);
+            const m = p.month + offset;
             const block = node("section", undefined, "month-block");
             // Month view already shows this month in the main calendar title.
             if (p.count > 1) {
@@ -273,8 +286,16 @@
             }
             block.append(grid);
             host.append(block);
+        }
+
+        // Month view compares the shown month with the 5 months before it (one bar
+        // alone isn't a comparison); the longer views compare the months on screen.
+        const months = [];
+        for (let offset = p.count === 1 ? -5 : 0; offset < p.count; offset++) {
+            const d = new Date(Date.UTC(p.year, p.month + offset, 1));
+            const prefix = D.dateKey(d.getUTCFullYear(), d.getUTCMonth(), 1).slice(0, 7);
             months.push({
-                label: monthName(p.year, m),
+                label: monthName(d.getUTCFullYear(), d.getUTCMonth()),
                 count: completed(
                     data.records.filter(
                         (r) => D.validDate(r.date) && D.text(r.date).startsWith(prefix + "-"),
