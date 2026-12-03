@@ -208,6 +208,16 @@ if (binFromUrl) {
 document.getElementById("driver").addEventListener("input", event => event.target.setCustomValidity(""));
 noteInput.addEventListener("input", () => noteInput.setCustomValidity(""));
 
+// The driver is whoever is logged in (see auth.js): fill in their name and
+// lock the field. The server saves the account's name either way.
+window.Auth?.ready.then(({ user }) => {
+  const driverInput = document.getElementById("driver");
+  const name = user.user_metadata?.full_name || user.email;
+  driverInput.defaultValue = name; // so form.reset() after saving keeps it
+  driverInput.value = name;
+  driverInput.readOnly = true;
+});
+
 //Displays hidden photo requirement when "Yes" is selected on contam, Overflow, damaged
 const issueSelects = ["contamination", "overflow", "damaged"]
     .map(id => document.getElementById(id));

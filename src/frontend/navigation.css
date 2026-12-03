@@ -130,6 +130,35 @@ body:not(.has-sidebar) {
     display: none;
 }
 
+/* Log out at the top right of the header (added by auth.js): gold outline
+   on the green bar, like the title and side panel accent. */
+.topbar-account {
+    display: flex;
+    align-items: center;
+    margin-left: 12px;
+}
+
+.topbar-account button {
+    padding: 8px 14px;
+    background: transparent;
+    color: #d8b25c;
+    border: 2px solid #d8b25c;
+    white-space: nowrap;
+}
+
+.topbar-account button:hover {
+    opacity: 1;
+    background: #d8b25c;
+    color: #043927;
+}
+
+/* On small screens the header stacks: line it up under the title */
+@media (max-width: 700px) {
+    .topbar-account {
+        margin-left: 0;
+    }
+}
+
 .site-sidebar nav a {
     border-left: 3px solid transparent;
 }
@@ -212,7 +241,8 @@ select:focus-visible {
 
 @media print {
     .site-sidebar,
-    .nav-toggle {
+    .nav-toggle,
+    .topbar-account {
         display: none;
     }
 

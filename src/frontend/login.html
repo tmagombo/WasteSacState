@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Log in - WasteSacState</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="login.css" />
+    <!-- Supabase handles the accounts; auth.js shares the page/role rules -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+    <script src="auth.js"></script>
+    <script src="login.js" defer></script>
+</head>
+<body class="login-page">
+    <main class="login-card">
+        <form id="loginForm" class="login-form" novalidate>
+            <h1>Login</h1>
+            <input
+                id="loginEmail"
+                type="email"
+                placeholder="Email"
+                aria-label="Email"
+                autocomplete="username"
+                required
+            />
+            <input
+                id="loginPassword"
+                type="password"
+                placeholder="Password"
+                aria-label="Password"
+                autocomplete="current-password"
+                required
+            />
+            <button id="loginButton" type="submit" disabled>Sign in</button>
+            <p id="loginMessage" class="login-message" role="alert"></p>
+        </form>
+
+        <!-- Placeholder until we pick a Tower Bridge photo or any other photo -->
+        <div class="login-art">
+            <img src="assets/vexus-logo.png" alt="Vexus" width="830" height="350" />
+        </div>
+    </main>
+</body>
+</html>
