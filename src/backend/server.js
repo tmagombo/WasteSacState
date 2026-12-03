@@ -99,9 +99,10 @@ function requireRole(...roles) {
             req.user = {
                 email: user.email,
                 role,
-                // Name shown in the Driver column: set full_name in Supabase,
+                // Name shown in the Driver column: full_name in the account's
+                // app_metadata (next to role, so only admins can change it),
                 // otherwise the account's email is used
-                name: user.user_metadata?.full_name || user.email
+                name: user.app_metadata?.full_name || user.email
             };
             next();
         } catch (error) {
@@ -531,6 +532,19 @@ app.post("/api/service-records", requireRole("driver", "admin"), async (req, res
         });
     }
 
+    // Photo: required on every record. It must look like the path uploadPhoto()
+    // makes ("BIN0007/2026-12-03-1764806400000.jpg") and be in this bin's folder,
+    // so nothing else (like a link to another website) ends up in the photo column.
+    const photoPattern = /^[A-Za-z0-9_-]+\/\d{4}-\d{2}-\d{2}-\d+\.jpg$/;
+    if (typeof record.photo !== "string" ||
+        !photoPattern.test(record.photo) ||
+        !record.photo.startsWith(`${record.bin_id}/`)) {
+        return res.status(400).json({
+            success: false,
+            message: "Please add a photo of the bin."
+        });
+    }
+    
     console.log("New service record:");
     console.log(record);
 
@@ -601,7 +615,12 @@ app.post("/api/service-records", requireRole("driver", "admin"), async (req, res
                 {
                     columnId: columnIds["comments"],
                     value: record.comments || ""
+                },
+                {
+                    columnId: columnIds["photo"],
+                    value: record.photo
                 }
+
             ]
         };
 
