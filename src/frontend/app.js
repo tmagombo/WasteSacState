@@ -218,7 +218,7 @@ window.Auth?.ready.then(({ user }) => {
   driverInput.readOnly = true;
 });
 
-//Displays hidden photo requirement when "Yes" is selected on contam, Overflow, damaged
+//Displays hidden photo requirement when "Yes" is selected on Contamination, Overflow, Damaged
 const issueSelects = ["contamination", "overflow", "damaged"]
     .map(id => document.getElementById(id));
 const issuePhotoFields = document.getElementById("issuePhotoFields");
