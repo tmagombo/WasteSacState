@@ -218,20 +218,13 @@ window.Auth?.ready.then(({ user }) => {
   driverInput.readOnly = true;
 });
 
-//Displays hidden photo requirement when "Yes" is selected on Contamination, Overflow, Damaged
-const issueSelects = ["contamination", "overflow", "damaged"]
-    .map(id => document.getElementById(id));
+// The photo is required for every service record.
 const issuePhotoFields = document.getElementById("issuePhotoFields");
 const issuePhoto = document.getElementById("issuePhoto");
 
 function updateIssuePhoto() {
-    const required = issueSelects.some(select => select.value === "Yes");
-
-    issuePhotoFields.hidden = !required;
-    issuePhoto.disabled = !required;
-    issuePhoto.required = required;
-
-    if (!required) issuePhoto.value = "";
+    issuePhoto.disabled = false;
+    issuePhoto.required = true;
 }
 
-issueSelects.forEach(select => select.addEventListener("change", updateIssuePhoto));
+updateIssuePhoto();
