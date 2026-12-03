@@ -71,7 +71,7 @@
             <div class="table-wrap">
                 <table>
                     <thead>
-                        <tr><th>Date</th><th>Bin</th><th>Location</th><th>Driver</th><th>Fullness</th><th>Flags</th></tr>
+                        <tr><th>Date</th><th>Bin</th><th>Location</th><th>Driver</th><th>Fullness</th><th>Flags</th><th>Photo</th></tr>
                     </thead>
                     <tbody id="rows"></tbody>
                 </table>
@@ -155,6 +155,45 @@
             font-size: .85rem;
         }
 
+        .photo-btn {
+            padding: 5px 10px;
+            border: 1px solid #0f6b4c;
+            border-radius: 8px;
+            background: white;
+            color: #043927;
+            font-size: .8rem;
+            font-weight: bold;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+            .photo-btn:hover {
+                background: #eef7f2;
+            }
+
+        /* The photo opened under a record (see "View photo" below) */
+        .photo-row img {
+            display: block;
+            max-width: 100%;
+            max-height: 360px;
+            border-radius: 8px;
+        }
+
+        /* File name beside the photo; drops below it when there isn't room */
+        .photo-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            gap: 8px 16px;
+        }
+
+        .photo-file {
+            flex: 1 1 200px;
+            margin: 0;
+            font-size: .85rem;
+            overflow-wrap: anywhere;
+        }
+
         @media (max-width: 800px) {
             .records-toolbar {
                 align-items: flex-start;
@@ -230,6 +269,14 @@
             return f.length ? f.join("") : '<span class="icon ok" title="No issues">✓</span>';
           }
 
+           // Photo cell: a button when the record has a photo, a dash when it doesn't
+          function photoCell(r) {
+            if (!r.photo) {
+              return '<span class="muted">—</span>';
+            }
+            return `<button type="button" class="photo-btn" data-photo="${esc(r.photo)}">View photo</button>`;
+          }
+
           function render() {
             const list = getFilteredRecords();
 
@@ -244,6 +291,7 @@
                   <td>${esc(r.driver)}</td>
                   <td>${esc(r.fullness)}%</td>
                   <td class="flagcell">${icons(r)}</td>
+                  <td>${photoCell(r)}</td>
                 </tr>`;
             }).join("");
 
@@ -328,7 +376,8 @@
                 location: bin["Building / Service Location"] || "",
                 bin_type: bin["Waste Stream"] || "",
                 note: [r.comments, !done && reason ? "Not serviced - " + reason : ""].filter(Boolean).join(" | "),
-                created_at: r.date ? `${r.date}T${r.time || "00:00"}:00` : ""
+                created_at: r.date ? `${r.date}T${r.time || "00:00"}:00` : "",
+                photo: r.photo || "",
               };
             });
 
@@ -451,6 +500,61 @@
               document.getElementById("exportMessage").textContent = "Records could not be loaded, so exporting is unavailable.";
             }
           }
+
+          // "View photo": show the photo in a new row right under the record.
+          // Supabase gives a link that works for 60 seconds, long enough to load it.
+          document.getElementById("rows").addEventListener("click", async event => {
+            const button = event.target.closest(".photo-btn");
+            if (!button) return;
+            const row = button.closest("tr");
+
+            // Already showing: click again to hide it
+            const next = row.nextElementSibling;
+            if (next?.classList.contains("photo-row")) {
+              next.remove();
+              button.textContent = "View photo";
+              return;
+            }
+
+            button.disabled = true;
+            try {
+              const { client } = await window.Auth.ready;
+              const { data, error } = await client.storage
+                .from("service-photos")
+                .createSignedUrl(button.dataset.photo, 60);
+              if (error) throw error;
+
+              // <tr class="photo-row"><td colspan="7"><div><img><p>File: …</p></div></td></tr>
+              const image = document.createElement("img");
+              image.src = data.signedUrl;
+              image.alt = `Photo of ${row.cells[1].textContent} on ${row.cells[0].textContent}`;
+
+              // The photo's name in Supabase Storage (same as the Smartsheet "photo" column)
+              const fileName = document.createElement("p");
+              fileName.className = "photo-file muted";
+              fileName.textContent = `File: ${button.dataset.photo}`;
+
+              const photoWrap = document.createElement("div");
+              photoWrap.className = "photo-wrap";
+              photoWrap.append(image, fileName);
+
+              const cell = document.createElement("td");
+              cell.colSpan = row.cells.length;
+              cell.append(photoWrap);
+
+              const photoRow = document.createElement("tr");
+              photoRow.className = "photo-row";
+              photoRow.append(cell);
+              row.after(photoRow);
+
+              button.textContent = "Hide photo";
+            } catch (error) {
+              console.error("Photo link error:", error);
+              alert("Could not load that photo. Please try again.");
+            } finally {
+              button.disabled = false;
+            }
+          });
 
           load();
     </script>

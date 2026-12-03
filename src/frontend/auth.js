@@ -6,6 +6,7 @@
     const PAGE_ROLES = {
         "index.html": ["driver", "admin"],
         "about.html": ["driver", "admin"],
+        "account.html": ["driver", "admin"],
     };
     // Where each role lands after logging in
     const HOME = { admin: "dashboard.html", driver: "index.html" };
@@ -114,12 +115,18 @@
                     });
                 }
 
-                // Top right of the green header: Log out
+                // Top right of the green header: Change password and Log out
                 // (always visible, even on phones where the side panel is hidden)
                 const header = document.querySelector(".topbar");
                 if (header) {
                     const account = document.createElement("div");
                     account.className = "topbar-account";
+                    if (page !== "account.html") {
+                        const changePassword = document.createElement("a");
+                        changePassword.href = "account.html";
+                        changePassword.textContent = "Change password";
+                        account.append(changePassword);
+                    }
                     const logout = document.createElement("button");
                     logout.type = "button";
                     logout.textContent = "Log out";
