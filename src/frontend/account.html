@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Change Password - WasteSacState</title>
+  <!-- Login check: must load before the page's other scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <script src="auth.js"></script>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="navigation.css" />
+  <script src="navigation.js" defer></script>
+  <script src="account.js" defer></script>
+
+  <style>
+    /* Center the form in the space under the header (a little above the
+       exact middle, which looks more centered to the eye) */
+    .account-page {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: calc(100vh - 200px);
+    }
+
+    .account-page .card {
+      width: 100%;
+      max-width: 640px;
+      box-sizing: border-box;
+      padding: 36px;
+      margin-bottom: 0;
+    }
+
+    /* The card's heading is the page's main title now that the header has none */
+    .account-page .card h1 {
+      font-size: 1.75rem;
+      margin-top: 0;
+      margin-bottom: 8px;
+    }
+
+    .account-page .card .muted {
+      margin-top: 0;
+      margin-bottom: 24px;
+    }
+
+    .account-page form {
+      gap: 18px;
+    }
+
+    /* Phones: start right under the header instead */
+    @media (max-width: 800px) {
+      .account-page {
+        min-height: 0;
+        justify-content: flex-start;
+      }
+
+      .account-page .card {
+        padding: 22px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Green header bar: no title on this page, just Log out (added by auth.js) -->
+  <header class="topbar"></header>
+
+  <main class="container account-page">
+    <section class="card">
+      <h1>Change Password</h1>
+      <p class="muted">Enter your current password, then your new password twice. Use at least 8 characters.</p>
+
+      <form id="passwordForm">
+        <!-- Not shown: tells password managers which account this password is for -->
+        <input id="accountEmail" type="email" autocomplete="username" hidden />
+
+        <label>
+          Current Password
+          <input id="currentPassword" type="password" autocomplete="current-password" required />
+        </label>
+
+        <label>
+          New Password
+          <input id="newPassword" type="password" autocomplete="new-password" minlength="8" required />
+        </label>
+
+        <label>
+          Confirm New Password
+          <input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" required />
+        </label>
+
+        <button id="passwordButton" type="submit" class="submit-btn">Change Password</button>
+      </form>
+
+      <p id="passwordMessage" class="message" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>

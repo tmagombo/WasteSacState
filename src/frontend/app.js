@@ -146,27 +146,35 @@ document.getElementById("serviceForm").addEventListener("submit", (event) => {
     const controls = [...form.elements, input, lookupBtn];
     const disabledBefore = controls.map(control => control.disabled);
     controls.forEach(control => { control.disabled = true; });
-    document.getElementById("submitMessage").textContent = "Saving service record…";
-    fetch("/api/service-records", {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-            bin_id: submittedBinId,
-            driver: record.driver,
-            date: campusDate,
-            time: campusTime,
-            fullness: record.fullness,
-            contamination: record.contamination,
-            overflow: record.overflow,
-            service_completed: record.serviceCompleted,
-            not_serviced_reason: record.notServicedReason,
-            not_serviced_explanation: record.notServicedExplanation,
-            damaged: record.damaged,
-            comments: record.comments,
+
+    document.getElementById("submitMessage").textContent = "Uploading photo…";
+    let photoPath = null;
+    uploadPhoto(submittedBinId, campusDate)
+        .then(path => {
+            photoPath = path;
+            document.getElementById("submitMessage").textContent = "Saving service record…";
+            return fetch("/api/service-records", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    bin_id: submittedBinId,
+                    driver: record.driver,
+                    date: campusDate,
+                    time: campusTime,
+                    fullness: record.fullness,
+                    contamination: record.contamination,
+                    overflow: record.overflow,
+                    service_completed: record.serviceCompleted,
+                    not_serviced_reason: record.notServicedReason,
+                    not_serviced_explanation: record.notServicedExplanation,
+                    damaged: record.damaged,
+                    comments: record.comments,
+                    photo: photoPath,
+                })
+            });
         })
-    })
         .then(response => response.json())
         .then(data => {
             if (!data.success) {
@@ -184,13 +192,13 @@ document.getElementById("serviceForm").addEventListener("submit", (event) => {
         })
         .catch(error => {
             console.error("Submit error:", error);
-            document.getElementById("submitMessage").textContent =
-                "Could not confirm the save. Check Records before submitting again.";
+            document.getElementById("submitMessage").textContent = photoPath
+                ? "Could not confirm the save. Check Records before submitting again."
+                : "Could not upload the photo. Check your connection and try again.";
         }).finally(() => {
             saving = false;
             controls.forEach((control, index) => { control.disabled = disabledBefore[index]; });
             updateServiceFields();
-            updateIssuePhoto();
         });
 });
 
@@ -212,26 +220,59 @@ noteInput.addEventListener("input", () => noteInput.setCustomValidity(""));
 // lock the field. The server saves the account's name either way.
 window.Auth?.ready.then(({ user }) => {
   const driverInput = document.getElementById("driver");
-  const name = user.user_metadata?.full_name || user.email;
+  // Same name the server saves: full_name set by an admin, otherwise the email
+  const name = user.app_metadata?.full_name || user.email;
   driverInput.defaultValue = name; // so form.reset() after saving keeps it
   driverInput.value = name;
   driverInput.readOnly = true;
 });
 
-//Displays hidden photo requirement when "Yes" is selected on contam, Overflow, damaged
-const issueSelects = ["contamination", "overflow", "damaged"]
-    .map(id => document.getElementById(id));
-const issuePhotoFields = document.getElementById("issuePhotoFields");
-const issuePhoto = document.getElementById("issuePhoto");
+// Photo of the pickup: required on every record (the "required" is in index.html)
+const photoRequirement = document.getElementById("photoRequirement");
 
-function updateIssuePhoto() {
-    const required = issueSelects.some(select => select.value === "Yes");
+//shrink size of each uploaded photo to make the most use out of our storage. save as jpeg
+const PHOTO_MAX_SIZE = 1280;
+const PHOTO_QUALITY = 0.7
 
-    issuePhotoFields.hidden = !required;
-    issuePhoto.disabled = !required;
-    issuePhoto.required = required;
+async function shrinkPhoto(file) {
+    //load photo into an image
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.src = url;
+    try {
+        await image.decode();
+    }
+    finally {
+        URL.revokeObjectURL(url);
+    }
 
-    if (!required) issuePhoto.value = "";
+    //draw it smaller on a canvas
+    const scale = Math.min(1, PHOTO_MAX_SIZE / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(image.naturalWidth * scale);
+    canvas.height = Math.round(image.naturalHeight * scale);
+    canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+
+    //save as jpeg
+    return new Promise((resolve, reject) => {
+        canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Could not shrink the photo.")),
+        "image/jpeg",
+        PHOTO_QUALITY
+        );
+    })
 }
 
-issueSelects.forEach(select => select.addEventListener("change", updateIssuePhoto));
+//upload photo to supabase storage with driver's information. File name is bin ID and date
+async function uploadPhoto(binId, date) {
+    const photo = await shrinkPhoto(photoRequirement.files[0]);
+    const { client } = await window.Auth.ready;
+    const path = `${binId}/${date}-${Date.now()}.jpg`;
+
+    const { error } = await client.storage.from("service-photos").upload(path, photo, { contentType: "image/jpeg", upsert: false});
+
+    if (error) {
+        throw error;
+    }
+    return path;
+}
+

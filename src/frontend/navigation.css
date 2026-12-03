@@ -135,18 +135,27 @@ body:not(.has-sidebar) {
 .topbar-account {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
     margin-left: 12px;
 }
 
-.topbar-account button {
+/* Change password is a link styled to match the Log out button */
+.topbar-account button,
+.topbar-account a {
     padding: 8px 14px;
     background: transparent;
     color: #d8b25c;
     border: 2px solid #d8b25c;
+    border-radius: 8px;
+    font-weight: bold;
+    line-height: normal;
+    text-decoration: none;
     white-space: nowrap;
 }
 
-.topbar-account button:hover {
+.topbar-account button:hover,
+.topbar-account a:hover {
     opacity: 1;
     background: #d8b25c;
     color: #043927;
