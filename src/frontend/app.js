@@ -190,6 +190,7 @@ document.getElementById("serviceForm").addEventListener("submit", (event) => {
             saving = false;
             controls.forEach((control, index) => { control.disabled = disabledBefore[index]; });
             updateServiceFields();
+            updateIssuePhoto();
         });
 });
 
@@ -216,3 +217,21 @@ window.Auth?.ready.then(({ user }) => {
   driverInput.value = name;
   driverInput.readOnly = true;
 });
+
+//Displays hidden photo requirement when "Yes" is selected on contam, Overflow, damaged
+const issueSelects = ["contamination", "overflow", "damaged"]
+    .map(id => document.getElementById(id));
+const issuePhotoFields = document.getElementById("issuePhotoFields");
+const issuePhoto = document.getElementById("issuePhoto");
+
+function updateIssuePhoto() {
+    const required = issueSelects.some(select => select.value === "Yes");
+
+    issuePhotoFields.hidden = !required;
+    issuePhoto.disabled = !required;
+    issuePhoto.required = required;
+
+    if (!required) issuePhoto.value = "";
+}
+
+issueSelects.forEach(select => select.addEventListener("change", updateIssuePhoto));
