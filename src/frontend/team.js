@@ -25,9 +25,15 @@ const teamList = [
     },
     {
         name: "Alex Gomez",
-        role: "Backend",
-        email: "alexGomez@csus.edu",
+        role: "Tech Lead",
+        email: "alexgomez2@csus.edu",
         image: "MemberPhotos/AlexG.jpeg"
+    },
+    {
+        name: "Stein Subroto",
+        role: "Backend",
+        email: "stainsubroto@csus.edu",
+        image: "MemberPhotos/SteinS.jpg"
     },
     {
         name: "Tristan Magombo",
