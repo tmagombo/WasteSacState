@@ -15,6 +15,37 @@ const smartsheetClient = smartsheet.createClient({
     accessToken: process.env.SMARTSHEET_ACCESS_TOKEN
 });
 
+// Update cells on an existing Smartsheet row using the Smartsheet REST API.
+// The installed Node SDK in this project does not expose sheets.updateRows().
+async function updateSmartsheetRow(rowId, cells) {
+    const response = await fetch(
+        `https://api.smartsheet.com/2.0/sheets/${binInventorySheetId}/rows`,
+        {
+            method: "PUT",
+            headers: {
+                "Authorization": `Bearer ${process.env.SMARTSHEET_ACCESS_TOKEN}`,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify([{ id: rowId, cells }])
+        }
+    );
+
+    const responseText = await response.text();
+
+    if (!response.ok) {
+        let details = responseText;
+        try {
+            const parsed = JSON.parse(responseText);
+            details = parsed.message || parsed.errorCode || responseText;
+        } catch (_) {
+            // Keep the original response text if it isn't JSON.
+        }
+        throw new Error(`Smartsheet update failed (${response.status}): ${details}`);
+    }
+
+    return responseText ? JSON.parse(responseText) : null;
+}
+
 const serviceRecordSheetId =
     process.env.SMARTSHEET_SERVICE_RECORD_ID;
 
@@ -155,7 +186,8 @@ app.get("/api/bins/:id", requireRole("driver", "admin"), async (req, res) => {
             });
 
             if (
-                String(record["Bin ID"]).toUpperCase() === requestedId
+                String(record["Bin ID"]).trim().toUpperCase() === requestedId &&
+                String(record["Active"]).trim().toLowerCase() === "yes"
             ) {
                 foundBin = {
                     id: record["Bin ID"],
@@ -244,7 +276,7 @@ app.get("/api/bins", requireRole("admin"), async (req, res) => {
         });
 
         const bins = sheet.rows.map(row => {
-            const record = {};
+            const record = { _rowId: row.id };
 
             row.cells.forEach(cell => {
                 const columnName = columns[cell.columnId];
@@ -265,6 +297,154 @@ app.get("/api/bins", requireRole("admin"), async (req, res) => {
         res.status(500).json({
             success: false,
             message: "Could not load bin inventory"
+        });
+    }
+});
+
+
+// ---------------------------------------------------------------
+// Bin inventory editing (admins only)
+// Editing updates the existing Smartsheet row.
+// Deleting a bin is a soft-delete: Active is set to "No" so history
+// and service records remain intact.
+// ---------------------------------------------------------------
+const editableBinFields = [
+    "Bin ID",
+    "Account #",
+    "Building / Service Location",
+    "Exact Bin Location",
+    "Waste Stream",
+    "Container Size",
+    "Current Pickup Frequency / Week",
+    "Current Service Days"
+];
+
+app.put("/api/bins/:rowId", requireRole("admin"), async (req, res) => {
+    try {
+        const rowId = Number(req.params.rowId);
+        if (!Number.isSafeInteger(rowId) || rowId <= 0) {
+            return res.status(400).json({ success: false, message: "Invalid bin row ID." });
+        }
+
+        const updates = req.body;
+        if (!updates || typeof updates !== "object" || Array.isArray(updates)) {
+            return res.status(400).json({ success: false, message: "Invalid bin information." });
+        }
+
+        const sheet = await smartsheetClient.sheets.getSheet({ id: binInventorySheetId });
+        const columnIds = {};
+        sheet.columns.forEach(column => {
+            columnIds[column.title] = column.id;
+        });
+
+        const cells = [];
+        for (const field of editableBinFields) {
+            if (Object.prototype.hasOwnProperty.call(updates, field)) {
+                if (updates[field] !== null && typeof updates[field] === "object") {
+                    return res.status(400).json({
+                        success: false,
+                        message: `Invalid value for ${field}.`
+                    });
+                }
+                if (!columnIds[field]) {
+                    return res.status(500).json({
+                        success: false,
+                        message: `The Smartsheet column "${field}" was not found.`
+                    });
+                }
+                cells.push({
+                    columnId: columnIds[field],
+                    value: String(updates[field] ?? "").trim()
+                });
+            }
+        }
+
+        if (cells.length === 0) {
+            return res.status(400).json({ success: false, message: "No editable bin fields were provided." });
+        }
+
+        await updateSmartsheetRow(rowId, cells);
+
+        res.json({ success: true, message: "Bin information updated." });
+    } catch (error) {
+        console.error("Bin update error:", error);
+        res.status(500).json({
+            success: false,
+            message: error.message || "Could not update bin information."
+        });
+    }
+});
+
+app.delete("/api/bins/:rowId", requireRole("admin"), async (req, res) => {
+    try {
+        const rowId = Number(req.params.rowId);
+        if (!Number.isSafeInteger(rowId) || rowId <= 0) {
+            return res.status(400).json({ success: false, message: "Invalid bin row ID." });
+        }
+
+        const sheet = await smartsheetClient.sheets.getSheet({ id: binInventorySheetId });
+        const activeColumn = sheet.columns.find(column => column.title === "Active");
+
+        if (!activeColumn) {
+            return res.status(500).json({
+                success: false,
+                message: 'The Smartsheet column "Active" was not found.'
+            });
+        }
+
+        const rowExists = sheet.rows.some(row => Number(row.id) === rowId);
+        if (!rowExists) {
+            return res.status(404).json({ success: false, message: "Bin not found." });
+        }
+
+        await updateSmartsheetRow(rowId, [
+            { columnId: activeColumn.id, value: "No" }
+        ]);
+
+        res.json({ success: true, message: "Bin deactivated. Existing records were preserved." });
+    } catch (error) {
+        console.error("Bin deactivation error:", error);
+        res.status(500).json({
+            success: false,
+            message: error.message || "Could not deactivate bin."
+        });
+    }
+});
+
+// Reactivate a previously deactivated bin (admins only).
+// This changes only the Active cell; the original row and service history remain.
+app.post("/api/bins/:rowId/reactivate", requireRole("admin"), async (req, res) => {
+    try {
+        const rowId = Number(req.params.rowId);
+        if (!Number.isSafeInteger(rowId) || rowId <= 0) {
+            return res.status(400).json({ success: false, message: "Invalid bin row ID." });
+        }
+
+        const sheet = await smartsheetClient.sheets.getSheet({ id: binInventorySheetId });
+        const activeColumn = sheet.columns.find(column => column.title === "Active");
+
+        if (!activeColumn) {
+            return res.status(500).json({
+                success: false,
+                message: 'The Smartsheet column "Active" was not found.'
+            });
+        }
+
+        const rowExists = sheet.rows.some(row => Number(row.id) === rowId);
+        if (!rowExists) {
+            return res.status(404).json({ success: false, message: "Bin not found." });
+        }
+
+        await updateSmartsheetRow(rowId, [
+            { columnId: activeColumn.id, value: "Yes" }
+        ]);
+
+        res.json({ success: true, message: "Bin reactivated. Existing service records were preserved." });
+    } catch (error) {
+        console.error("Bin reactivation error:", error);
+        res.status(500).json({
+            success: false,
+            message: error.message || "Could not reactivate bin."
         });
     }
 });

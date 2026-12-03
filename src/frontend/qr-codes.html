@@ -25,9 +25,13 @@
                 flex: 1;
             }
 
-            .qr-tools input {
+            .qr-tools input, .qr-tools select {
                 padding: 10px;
                 max-width: 100%;
+            }
+
+            .qr-tools select {
+                min-width: 180px;
             }
 
         .qr-grid {
@@ -70,12 +74,88 @@
             margin: 10px 0;
         }
 
+        .bin-actions {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+        }
+
+            .bin-actions button, .edit-dialog button {
+                padding: 8px 12px;
+                cursor: pointer;
+            }
+
+        .danger-button {
+            background: #a4262c;
+            color: #fff;
+            border: 1px solid #a4262c;
+            border-radius: 4px;
+        }
+
+        .edit-dialog {
+            width: min(680px, calc(100% - 32px));
+            max-height: 85vh;
+            overflow: auto;
+            border: 0;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 12px 40px rgba(0,0,0,.25);
+        }
+
+            .edit-dialog::backdrop {
+                background: rgba(0,0,0,.5);
+            }
+
+            .edit-dialog h2 {
+                margin-top: 0;
+            }
+
+        .edit-form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+            .edit-form-grid label {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                font-weight: 600;
+            }
+
+            .edit-form-grid input {
+                box-sizing: border-box;
+                width: 100%;
+                padding: 10px;
+                font: inherit;
+            }
+
+        .edit-dialog-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        .edit-error {
+            color: #a4262c;
+            margin-top: 10px;
+        }
+
+        @media (max-width: 560px) {
+            .edit-form-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
         @media print {
             body {
                 background: #fff !important;
             }
 
-            .topbar, .qr-controls, .qr-status, .no-print {
+            .topbar, .qr-controls, .qr-status, .no-print, #qrPagination {
                 display: none !important;
             }
 
@@ -114,8 +194,8 @@
                 }
         }
     </style>
-  <link rel="stylesheet" href="navigation.css" />
-  <script src="navigation.js" defer></script>
+    <link rel="stylesheet" href="navigation.css" />
+    <script src="navigation.js" defer></script>
 </head>
 <body>
     <header class="topbar">
@@ -145,6 +225,14 @@
                         Search by bin, building, or waste stream
                         <input id="searchInput" type="search" placeholder="Example: BIN0001 or Recycling" />
                     </label>
+                    <label>
+                        Bin status
+                        <select id="binStatusFilter">
+                            <option value="active">Active bins</option>
+                            <option value="inactive">Deactivated bins</option>
+                            <option value="all">All bins</option>
+                        </select>
+                    </label>
                     <button id="generateBtn" type="button">Generate QR Codes</button>
                     <button id="printBtn" type="button">Print QR Labels</button>
                 </div>
@@ -155,6 +243,51 @@
             <div id="qrGrid" class="qr-grid"></div>
         </section>
     </main>
+
+    <dialog id="editBinDialog" class="edit-dialog">
+        <h2>Edit Bin Information</h2>
+        <form id="editBinForm">
+            <div class="edit-form-grid">
+                <label>
+                    Bin ID
+                    <input name="Bin ID" required />
+                </label>
+                <label>
+                    Account #
+                    <input name="Account #" />
+                </label>
+                <label>
+                    Building / Service Location
+                    <input name="Building / Service Location" />
+                </label>
+                <label>
+                    Exact Bin Location
+                    <input name="Exact Bin Location" />
+                </label>
+                <label>
+                    Waste Stream
+                    <input name="Waste Stream" />
+                </label>
+                <label>
+                    Container Size
+                    <input name="Container Size" />
+                </label>
+                <label>
+                    Current Pickup Frequency / Week
+                    <input name="Current Pickup Frequency / Week" />
+                </label>
+                <label>
+                    Current Service Days
+                    <input name="Current Service Days" />
+                </label>
+            </div>
+            <p id="editBinError" class="edit-error" role="alert"></p>
+            <div class="edit-dialog-actions">
+                <button id="cancelEditBtn" type="button">Cancel</button>
+                <button id="saveBinBtn" type="submit">Save Changes</button>
+            </div>
+        </form>
+    </dialog>
 
     <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>

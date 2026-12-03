@@ -1,250 +1,458 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Records - WasteSacState</title>
-  <!-- Login check: must load before the page's other scripts -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-  <script src="auth.js"></script>
-  <link rel="stylesheet" href="style.css" />
-  <link rel="stylesheet" href="navigation.css" />
-  <script src="navigation.js" defer></script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Records - WasteSacState</title>
+
+    <!-- Login check: must load before the page's other scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+    <script src="auth.js"></script>
+
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="navigation.css" />
+    <script src="navigation.js" defer></script>
+
+    <!-- SheetJS is used to create real .xlsx Excel workbooks in the browser. -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
-<header class="topbar">
-  <div>
-    <h1>Records</h1>
-    <p>Service history for all bins.</p>
-  </div>
-  <a href="index.html" class="badge">Back to Form</a>
-</header>
+    <header class="topbar">
+        <div>
+            <h1>Records</h1>
+            <p>Service history for all bins.</p>
+        </div>
+        <a href="index.html" class="badge">Back to Form</a>
+    </header>
 
-<main class="container">
-  <div class="toolbar">
-    <div class="filter-wrap">
-      <button id="filterBtn" type="button" class="filter-btn">Filters ▾</button>
-      <div id="filterPanel" class="filter-panel" hidden>
-        <div class="fp-title">Date Range</div>
-        <div class="fp-dates">
-          <input id="from" type="date" aria-label="From date" />
-          <input id="to" type="date" aria-label="To date" />
+    <main class="container records-page">
+        <div class="records-toolbar">
+            <div class="toolbar">
+                <div class="filter-wrap">
+                    <button id="filterBtn" type="button" class="filter-btn">Filters ▾</button>
+                    <div id="filterPanel" class="filter-panel" hidden>
+                        <div class="fp-title">Date Range</div>
+                        <div class="fp-dates">
+                            <input id="from" type="date" aria-label="From date" />
+                            <input id="to" type="date" aria-label="To date" />
+                        </div>
+
+                        <div class="fp-group" data-key="building">
+                            <button type="button" class="fp-item">Building <span class="cnt"></span><span>›</span></button>
+                            <div class="submenu" hidden></div>
+                        </div>
+                        <div class="fp-group" data-key="driver">
+                            <button type="button" class="fp-item">Driver <span class="cnt"></span><span>›</span></button>
+                            <div class="submenu" hidden></div>
+                        </div>
+                        <div class="fp-group" data-key="type">
+                            <button type="button" class="fp-item">Bin Type <span class="cnt"></span><span>›</span></button>
+                            <div class="submenu" hidden></div>
+                        </div>
+
+                        <label class="fp-check"><input id="flagsOnly" type="checkbox" /> Only show flags</label>
+                        <button id="clear" type="button" class="fp-clear">Clear filters</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="export-toolbar" aria-label="Export service records">
+                <span class="export-label">Export:</span>
+                <button id="exportFilteredCsv" type="button" class="export-btn">Filtered CSV</button>
+                <button id="exportAllCsv" type="button" class="export-btn">All Records CSV</button>
+                <button id="exportFilteredExcel" type="button" class="export-btn export-btn-primary">Filtered Excel</button>
+                <button id="exportAllExcel" type="button" class="export-btn export-btn-primary">All Records Excel</button>
+            </div>
         </div>
 
-        <div class="fp-group" data-key="building">
-          <button type="button" class="fp-item">Building <span class="cnt"></span><span>›</span></button>
-          <div class="submenu" hidden></div>
-        </div>
-        <div class="fp-group" data-key="driver">
-          <button type="button" class="fp-item">Driver <span class="cnt"></span><span>›</span></button>
-          <div class="submenu" hidden></div>
-        </div>
-        <div class="fp-group" data-key="type">
-          <button type="button" class="fp-item">Bin Type <span class="cnt"></span><span>›</span></button>
-          <div class="submenu" hidden></div>
-        </div>
+        <p id="exportMessage" class="export-message muted" role="status" aria-live="polite"></p>
 
-        <label class="fp-check"><input id="flagsOnly" type="checkbox" /> Only show flags</label>
-        <button id="clear" type="button" class="fp-clear">Clear filters</button>
-      </div>
-    </div>
-  </div>
+        <section class="card">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>Date</th><th>Bin</th><th>Location</th><th>Driver</th><th>Fullness</th><th>Flags</th></tr>
+                    </thead>
+                    <tbody id="rows"></tbody>
+                </table>
+            </div>
+            <p id="empty" class="muted" hidden>No records match your filters.</p>
+            <div class="legend">
+                <span class="icon overflow">⚠</span> Overflow
+                <span class="icon contam">!</span> Contamination
+                <span class="icon damaged">▣</span> Damaged bin
+                <span class="icon notdone">✕</span> Not completed
+                <span class="icon ok">✓</span> No issues
+            </div>
+        </section>
+    </main>
 
-  <section class="card">
-    <div class="table-wrap">
-      <table>
-        <thead>
-        <tr><th>Date</th><th>Bin</th><th>Location</th><th>Driver</th><th>Fullness</th><th>Flags</th></tr>
-        </thead>
-        <tbody id="rows"></tbody>
-      </table>
-    </div>
-    <p id="empty" class="muted" hidden>No records match your filters.</p>
-    <div class="legend">
-      <span class="icon overflow">⚠</span> Overflow
-      <span class="icon contam">!</span> Contamination
-      <span class="icon damaged">▣</span> Damaged bin
-      <span class="icon notdone">✕</span> Not completed
-      <span class="icon ok">✓</span> No issues
-    </div>
-  </section>
-</main>
-
-<script>
-  const SERVICE_URL = "/api/service-records";
-  const BINS_URL = "/api/bins";
-
-  let records = [];
-  const sel = { building: new Set(), driver: new Set(), type: new Set() };
-  const get = {
-    building: r => r.location,
-    driver: r => r.driver,
-    type: r => r.bin_type
-  };
-
-  const esc = s => String(s ?? "").replace(/[&<>"']/g,
-    c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const yes = v => v === true || v === 1 || String(v).toLowerCase() === "yes";
-  const isFlag = v => { const s = String(v ?? "").trim().toLowerCase(); return s !== "" && s !== "no"; };
-  const hasFlag = r => yes(r.overflow) || yes(r.contamination) || yes(r.damaged) || !yes(r.completed);
-
-  function icons(r) {
-    const f = [];
-    if (yes(r.overflow))      f.push('<span class="icon overflow" title="Overflow">⚠</span>');
-    if (yes(r.contamination)) f.push('<span class="icon contam" title="Contamination">!</span>');
-    if (yes(r.damaged))       f.push('<span class="icon damaged" title="Damaged bin">▣</span>');
-    if (!yes(r.completed))    f.push('<span class="icon notdone" title="Not completed">✕</span>');
-    return f.length ? f.join("") : '<span class="icon ok" title="No issues">✓</span>';
-  }
-
-  function render() {
-    const from = document.getElementById("from").value;
-    const to = document.getElementById("to").value;
-    const flagsOnly = document.getElementById("flagsOnly").checked;
-
-    const list = records.filter(r => {
-      const day = String(r.created_at || "").slice(0, 10);
-      if (from && day < from) return false;
-      if (to && day > to) return false;
-      if (flagsOnly && !hasFlag(r)) return false;
-      for (const k in sel) if (sel[k].size && !sel[k].has(get[k](r))) return false;
-      return true;
-    });
-
-    document.getElementById("rows").innerHTML = list.map(r => {
-      const d = new Date(r.created_at);
-      const date = isNaN(d) ? "—" : d.toLocaleDateString(undefined, { month: "numeric", day: "numeric" });
-      return `
-      <tr title="${esc(r.note)}">
-        <td>${esc(date)}</td>
-        <td>${esc(r.bin_id)}</td>
-        <td>${esc(r.location || "—")}</td>
-        <td>${esc(r.driver)}</td>
-        <td>${esc(r.fullness)}%</td>
-        <td class="flagcell">${icons(r)}</td>
-      </tr>`;
-    }).join("");
-
-    document.getElementById("empty").hidden = list.length > 0;
-
-    for (const k in sel) {
-      const cnt = document.querySelector(`.fp-group[data-key="${k}"] .cnt`);
-      cnt.textContent = sel[k].size ? `(${sel[k].size})` : "";
-    }
-  }
-
-  function buildSubmenus() {
-    for (const k in sel) {
-      const values = [...new Set(records.map(get[k]).filter(Boolean))].sort();
-      const menu = document.querySelector(`.fp-group[data-key="${k}"] .submenu`);
-      menu.innerHTML = values.length
-        ? values.map(v => `<label><input type="checkbox" value="${esc(v)}" /> ${esc(v)}</label>`).join("")
-        : '<span class="muted">No options</span>';
-      menu.querySelectorAll("input").forEach(cb => cb.addEventListener("change", () => {
-        cb.checked ? sel[k].add(cb.value) : sel[k].delete(cb.value);
-        render();
-      }));
-    }
-  }
-
-  const panel = document.getElementById("filterPanel");
-  const closeSubmenus = () => document.querySelectorAll(".submenu").forEach(m => m.hidden = true);
-
-  document.getElementById("filterBtn").addEventListener("click", e => {
-    e.stopPropagation();
-    panel.hidden = !panel.hidden;
-    closeSubmenus();
-  });
-  document.querySelectorAll(".fp-item").forEach(btn => btn.addEventListener("click", e => {
-    e.stopPropagation();
-    const menu = btn.nextElementSibling;
-    const open = menu.hidden;
-    closeSubmenus();
-    menu.hidden = !open;
-  }));
-  panel.addEventListener("click", e => e.stopPropagation());
-  document.addEventListener("click", () => { panel.hidden = true; closeSubmenus(); });
-
-  ["from", "to", "flagsOnly"].forEach(id => document.getElementById(id).addEventListener("input", render));
-  document.getElementById("clear").addEventListener("click", () => {
-    document.getElementById("from").value = "";
-    document.getElementById("to").value = "";
-    document.getElementById("flagsOnly").checked = false;
-    for (const k in sel) sel[k].clear();
-    document.querySelectorAll(".submenu input").forEach(cb => cb.checked = false);
-    render();
-  });
-
-    let serviceRows = [], binRows = [];
-
-const binKey = id =>
-    String(id || "")
-        .trim()
-        .toUpperCase()
-        .replace(/^BIN0*(\d+)$/, "BIN$1");
-
-    function setRecords(serviceRows, binRows) {
-      const bins = {};
-        binRows.forEach(b => {
-            bins[binKey(b["Bin ID"])] = b;
-        });
-
-      records = serviceRows.map(r => {
-        const bin = bins[binKey(r.bin_id)] || {};
-        const done = String(r.service_completed).toLowerCase() === "yes";
-        const reason = [r.not_serviced_reason, r.not_serviced_explanation].filter(Boolean).join(": ");
-        return {
-          bin_id: r.bin_id,
-          driver: r.driver,
-          fullness: r.fullness,
-          contamination: r.contamination,
-          overflow: r.overflow,
-          completed: done ? "Yes" : "No",
-          damaged: isFlag(r.damaged) ? "Yes" : "No",
-          location: bin["Building / Service Location"] || "",
-          bin_type: bin["Waste Stream"] || "",
-          note: [r.comments, !done && reason ? "Not serviced - " + reason : ""].filter(Boolean).join(" | "),
-          created_at: r.date ? `${r.date}T${r.time || "00:00"}:00` : ""
-        };
-      });
-
-      records.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-      for (const k in sel) sel[k].clear();
-      const el = document.getElementById("empty");
-      el.textContent = "No records match your filters.";
-      buildSubmenus();
-      render();
-    }
-
-async function load() {
-    try {
-        const [serviceResponse, binResponse] = await Promise.all([
-            fetch("/api/service-records"),
-            fetch("/api/bins")
-        ]);
-
-        if (!serviceResponse.ok) {
-            throw new Error("Could not load service records");
+    <style>
+        .records-page {
+            width: min(1250px, 94%);
         }
 
-        if (!binResponse.ok) {
-            throw new Error("Could not load bin inventory");
+        .records-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 12px;
         }
 
-        serviceRows = await serviceResponse.json();
-        binRows = await binResponse.json();
+            .records-toolbar .toolbar {
+                margin: 0;
+            }
 
-        setRecords(serviceRows, binRows);
+        .export-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
 
-    } catch (error) {
-        console.error("Records page load error:", error);
+        .export-label {
+            color: #66736d;
+            font-size: .9rem;
+            font-weight: bold;
+            margin-right: 2px;
+        }
 
-        const el = document.getElementById("empty");
-        el.hidden = false;
-        el.textContent = "Could not load service records.";
-    }
-}
-    load();
-</script>
+        .export-btn {
+            padding: 9px 12px;
+            border: 1px solid #0f6b4c;
+            border-radius: 8px;
+            background: white;
+            color: #043927;
+            font-size: .85rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+            .export-btn:hover {
+                background: #eef7f2;
+            }
+
+        .export-btn-primary {
+            background: #0f6b4c;
+            color: white;
+        }
+
+            .export-btn-primary:hover {
+                background: #0b573d;
+            }
+
+        .export-btn:disabled {
+            opacity: .5;
+            cursor: not-allowed;
+        }
+
+        .export-message {
+            min-height: 1.2em;
+            margin: 0 0 10px;
+            font-size: .85rem;
+        }
+
+        @media (max-width: 800px) {
+            .records-toolbar {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .export-toolbar {
+                justify-content: flex-start;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .export-toolbar {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                width: 100%;
+            }
+
+            .export-label {
+                grid-column: 1 / -1;
+            }
+
+            .export-btn {
+                width: 100%;
+            }
+        }
+    </style>
+
+    <script>
+          const SERVICE_URL = "/api/service-records";
+          const BINS_URL = "/api/bins";
+
+          let records = [];
+          const sel = { building: new Set(), driver: new Set(), type: new Set() };
+          const get = {
+            building: r => r.location,
+            driver: r => r.driver,
+            type: r => r.bin_type
+          };
+
+          const esc = s => String(s ?? "").replace(/[&<>"']/g,
+            c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+          const yes = v => v === true || v === 1 || String(v).trim().toLowerCase() === "yes";
+          const isFlag = v => {
+            const s = String(v ?? "").trim().toLowerCase();
+            return s !== "" && s !== "no";
+          };
+          const hasFlag = r => yes(r.overflow) || yes(r.contamination) || yes(r.damaged) || !yes(r.completed);
+
+          function getFilteredRecords() {
+            const from = document.getElementById("from").value;
+            const to = document.getElementById("to").value;
+            const flagsOnly = document.getElementById("flagsOnly").checked;
+
+            return records.filter(r => {
+              const day = String(r.created_at || "").slice(0, 10);
+              if (from && day < from) return false;
+              if (to && day > to) return false;
+              if (flagsOnly && !hasFlag(r)) return false;
+              for (const k in sel) {
+                if (sel[k].size && !sel[k].has(get[k](r))) return false;
+              }
+              return true;
+            });
+          }
+
+          function icons(r) {
+            const f = [];
+            if (yes(r.overflow)) f.push('<span class="icon overflow" title="Overflow">⚠</span>');
+            if (yes(r.contamination)) f.push('<span class="icon contam" title="Contamination">!</span>');
+            if (yes(r.damaged)) f.push('<span class="icon damaged" title="Damaged bin">▣</span>');
+            if (!yes(r.completed)) f.push('<span class="icon notdone" title="Not completed">✕</span>');
+            return f.length ? f.join("") : '<span class="icon ok" title="No issues">✓</span>';
+          }
+
+          function render() {
+            const list = getFilteredRecords();
+
+            document.getElementById("rows").innerHTML = list.map(r => {
+              const d = new Date(r.created_at);
+              const date = isNaN(d) ? "—" : d.toLocaleDateString(undefined, { month: "numeric", day: "numeric" });
+              return `
+                <tr title="${esc(r.note)}">
+                  <td>${esc(date)}</td>
+                  <td>${esc(r.bin_id)}</td>
+                  <td>${esc(r.location || "—")}</td>
+                  <td>${esc(r.driver)}</td>
+                  <td>${esc(r.fullness)}%</td>
+                  <td class="flagcell">${icons(r)}</td>
+                </tr>`;
+            }).join("");
+
+            document.getElementById("empty").hidden = list.length > 0;
+
+            for (const k in sel) {
+              const cnt = document.querySelector(`.fp-group[data-key="${k}"] .cnt`);
+              cnt.textContent = sel[k].size ? `(${sel[k].size})` : "";
+            }
+          }
+
+          function buildSubmenus() {
+            for (const k in sel) {
+              const values = [...new Set(records.map(get[k]).filter(Boolean))].sort();
+              const menu = document.querySelector(`.fp-group[data-key="${k}"] .submenu`);
+              menu.innerHTML = values.length
+                ? values.map(v => `<label><input type="checkbox" value="${esc(v)}" /> ${esc(v)}</label>`).join("")
+                : '<span class="muted">No options</span>';
+
+              menu.querySelectorAll("input").forEach(cb => cb.addEventListener("change", () => {
+                cb.checked ? sel[k].add(cb.value) : sel[k].delete(cb.value);
+                render();
+              }));
+            }
+          }
+
+          const panel = document.getElementById("filterPanel");
+          const closeSubmenus = () => document.querySelectorAll(".submenu").forEach(m => m.hidden = true);
+
+          document.getElementById("filterBtn").addEventListener("click", e => {
+            e.stopPropagation();
+            panel.hidden = !panel.hidden;
+            closeSubmenus();
+          });
+
+          document.querySelectorAll(".fp-item").forEach(btn => btn.addEventListener("click", e => {
+            e.stopPropagation();
+            const menu = btn.nextElementSibling;
+            const open = menu.hidden;
+            closeSubmenus();
+            menu.hidden = !open;
+          }));
+
+          panel.addEventListener("click", e => e.stopPropagation());
+          document.addEventListener("click", () => {
+            panel.hidden = true;
+            closeSubmenus();
+          });
+
+          ["from", "to", "flagsOnly"].forEach(id =>
+            document.getElementById(id).addEventListener("input", render)
+          );
+
+          document.getElementById("clear").addEventListener("click", () => {
+            document.getElementById("from").value = "";
+            document.getElementById("to").value = "";
+            document.getElementById("flagsOnly").checked = false;
+            for (const k in sel) sel[k].clear();
+            document.querySelectorAll(".submenu input").forEach(cb => cb.checked = false);
+            render();
+          });
+
+          function setRecords(serviceRows, binRows) {
+            const bins = {};
+            binRows.forEach(b => {
+              bins[binKey(b["Bin ID"])] = b;
+            });
+
+            records = serviceRows.map(r => {
+              const bin = bins[binKey(r.bin_id)] || {};
+              const done = String(r.service_completed).trim().toLowerCase() === "yes";
+              const reason = [r.not_serviced_reason, r.not_serviced_explanation].filter(Boolean).join(": ");
+
+              return {
+                bin_id: r.bin_id,
+                driver: r.driver,
+                fullness: r.fullness,
+                contamination: r.contamination,
+                overflow: r.overflow,
+                completed: done ? "Yes" : "No",
+                damaged: isFlag(r.damaged) ? "Yes" : "No",
+                location: bin["Building / Service Location"] || "",
+                bin_type: bin["Waste Stream"] || "",
+                note: [r.comments, !done && reason ? "Not serviced - " + reason : ""].filter(Boolean).join(" | "),
+                created_at: r.date ? `${r.date}T${r.time || "00:00"}:00` : ""
+              };
+            });
+
+            records.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+            for (const k in sel) sel[k].clear();
+            document.getElementById("empty").textContent = "No records match your filters.";
+            buildSubmenus();
+            render();
+            setExportButtonsEnabled(true);
+          }
+
+          const binKey = id => String(id || "")
+            .trim()
+            .toUpperCase()
+            .replace(/^BIN0*(\d+)$/, "BIN$1");
+
+          function setExportButtonsEnabled(enabled) {
+            document.querySelectorAll(".export-btn").forEach(button => {
+              button.disabled = !enabled;
+            });
+          }
+
+          function exportRows(rows, format, scope) {
+            const message = document.getElementById("exportMessage");
+            if (!rows.length) {
+              message.textContent = `There are no ${scope === "filtered" ? "filtered " : ""}records to export.`;
+              return;
+            }
+
+            const data = rows.map(r => ({
+              "Date": r.created_at ? r.created_at.replace("T", " ").slice(0, 16) : "",
+              "Bin ID": r.bin_id || "",
+              "Location": r.location || "",
+              "Bin Type / Waste Stream": r.bin_type || "",
+              "Driver": r.driver || "",
+              "Fullness (%)": r.fullness ?? "",
+              "Contamination": yes(r.contamination) ? "Yes" : "No",
+              "Overflow": yes(r.overflow) ? "Yes" : "No",
+              "Service Completed": yes(r.completed) ? "Yes" : "No",
+              "Damaged": yes(r.damaged) ? "Yes" : "No",
+              "Comments / Notes": r.note || ""
+            }));
+
+            const dateStamp = new Date().toISOString().slice(0, 10);
+            const suffix = scope === "filtered" ? "filtered" : "all-records";
+
+            if (format === "csv") {
+              const headers = Object.keys(data[0]);
+              const quote = value => `"${String(value ?? "").replace(/"/g, '""')}"`;
+              const csv = [
+                headers.map(quote).join(","),
+                ...data.map(row => headers.map(header => quote(row[header])).join(","))
+              ].join("\r\n");
+
+              const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
+              downloadBlob(blob, `wastesacstate-${suffix}-${dateStamp}.csv`);
+              message.textContent = `Exported ${rows.length} ${scope === "filtered" ? "filtered " : ""}records as CSV.`;
+              return;
+            }
+
+            if (typeof XLSX === "undefined") {
+              message.textContent = "Excel export is unavailable because the spreadsheet library did not load. Try CSV export instead.";
+              return;
+            }
+
+            const worksheet = XLSX.utils.json_to_sheet(data);
+            worksheet["!cols"] = [
+              { wch: 20 }, { wch: 14 }, { wch: 30 }, { wch: 24 }, { wch: 22 },
+              { wch: 14 }, { wch: 16 }, { wch: 12 }, { wch: 19 }, { wch: 12 }, { wch: 55 }
+            ];
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Service Records");
+            XLSX.writeFile(workbook, `wastesacstate-${suffix}-${dateStamp}.xlsx`);
+            message.textContent = `Exported ${rows.length} ${scope === "filtered" ? "filtered " : ""}records as an Excel workbook.`;
+          }
+
+          function downloadBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(url);
+          }
+
+          document.getElementById("exportFilteredCsv").addEventListener("click", () =>
+            exportRows(getFilteredRecords(), "csv", "filtered")
+          );
+          document.getElementById("exportAllCsv").addEventListener("click", () =>
+            exportRows(records, "csv", "all")
+          );
+          document.getElementById("exportFilteredExcel").addEventListener("click", () =>
+            exportRows(getFilteredRecords(), "excel", "filtered")
+          );
+          document.getElementById("exportAllExcel").addEventListener("click", () =>
+            exportRows(records, "excel", "all")
+          );
+
+          async function load() {
+            setExportButtonsEnabled(false);
+            try {
+              const [serviceResponse, binResponse] = await Promise.all([
+                fetch(SERVICE_URL),
+                fetch(BINS_URL)
+              ]);
+
+              if (!serviceResponse.ok) throw new Error("Could not load service records");
+              if (!binResponse.ok) throw new Error("Could not load bin inventory");
+
+              const serviceRows = await serviceResponse.json();
+              const binRows = await binResponse.json();
+              setRecords(serviceRows, binRows);
+            } catch (error) {
+              console.error("Records page load error:", error);
+              const el = document.getElementById("empty");
+              el.hidden = false;
+              el.textContent = "Could not load service records.";
+              document.getElementById("exportMessage").textContent = "Records could not be loaded, so exporting is unavailable.";
+            }
+          }
+
+          load();
+    </script>
 </body>
 </html>

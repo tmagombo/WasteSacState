@@ -1,33 +1,49 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>About Page - WasteSacState</title>
-  <!-- Login check: must load before the page's other scripts -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-  <script src="auth.js"></script>
-  <link rel="stylesheet" href="style.css" />
-  <script src="team.js" defer></script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>About - WasteSacState</title>
+
+    <!-- Login check: load before the page's other scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+    <script src="auth.js"></script>
+
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="navigation.css" />
+
+    <script src="navigation.js" defer></script>
+    <script src="team.js" defer></script>
 </head>
 <body>
-  <header class="topbar">
-    <div>
-      <h1>About</h1>
-      <p>This is a newly added standalone page.</p>
-    </div>
-    <a href="index.html" class="badge">Back to Form</a>
-  </header>
+    <!-- navigation.js transforms this into the shared branded page header. -->
+    <header class="topbar">
+        <div>
+            <h1>About</h1>
+            <p>Our team behind Team Vexus.</p>
+        </div>
+    </header>
 
-  <main class="container">
-    <section class="card">
-      <h2>About This Page</h2>
-      <p class="muted">Displays group members information and roles.</p>
-    </section>
-    <section class="card">
-      <div id="teamContainer"></div>
-    </section>
-  </main>
+    <main class="container about-page">
+        <section class="card about-intro">
+            <p class="about-eyebrow">SACRAMENTO STATE</p>
+            <h2>Meet Our Team</h2>
+            <p class="muted">
+                Our team we made for the SacState campus waste project.
+            </p>
+        </section>
 
+        <section class="card about-team-section" aria-labelledby="teamHeading">
+            <div class="about-section-heading">
+                <div>
+                    <h2 id="teamHeading">The People Behind the Project</h2>
+                    <p class="muted">Our team members and their project responsibilities.</p>
+                </div>
+                <span class="about-team-count" id="teamCount">6 Team Members</span>
+            </div>
+
+            <div id="teamContainer" aria-live="polite"></div>
+        </section>
+    </main>
 </body>
 </html>
