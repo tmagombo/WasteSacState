@@ -2,7 +2,7 @@ const express = require("express");
 const path = require("path");
 const smartsheet = require("smartsheet");
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 app.use(express.json());
 require("dotenv").config({
     path: path.join(__dirname, ".env")
@@ -21,7 +21,69 @@ const serviceRecordSheetId =
 const binInventorySheetId =
     process.env.SMARTSHEET_BIN_INVENTORY_ID;
 
-app.get("/api/service-records-test", async (req, res) => {
+// ---------------------------------------------------------------
+// Login (Supabase). Accounts and roles live in Supabase; each
+// account's role ("admin" or "driver") is in its app_metadata,
+// which only admins can change.
+// ---------------------------------------------------------------
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+
+// The login page and auth.js need these to talk to Supabase.
+// Both are meant to be public, so this is safe to share.
+app.get("/api/auth-config", (req, res) => {
+    res.json({ url: SUPABASE_URL, publishableKey: SUPABASE_PUBLISHABLE_KEY });
+});
+
+// Only lets the request through if it comes from a logged-in account
+// with one of the given roles. Pages send their login token in the
+// Authorization header (auth.js adds it), and Supabase tells us whose it is.
+function requireRole(...roles) {
+    return async (req, res, next) => {
+        const token = (req.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+        if (!token) {
+            return res.status(401).json({ success: false, message: "Please log in." });
+        }
+
+        try {
+            const response = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+                headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${token}` }
+            });
+            if (!response.ok) {
+                return res.status(401).json({
+                    success: false,
+                    message: "Your login has expired. Please log in again."
+                });
+            }
+
+            const user = await response.json();
+            const role = user.app_metadata?.role;
+            if (!roles.includes(role)) {
+                return res.status(403).json({
+                    success: false,
+                    message: "Your account doesn't have access to this."
+                });
+            }
+
+            req.user = {
+                email: user.email,
+                role,
+                // Name shown in the Driver column: set full_name in Supabase,
+                // otherwise the account's email is used
+                name: user.user_metadata?.full_name || user.email
+            };
+            next();
+        } catch (error) {
+            console.error("Login check failed:", error);
+            res.status(503).json({
+                success: false,
+                message: "Could not check your login. Please try again."
+            });
+        }
+    };
+}
+
+app.get("/api/service-records-test", requireRole("admin"), async (req, res) => {
     try {
         const sheet = await smartsheetClient.sheets.getSheet({
             id: serviceRecordSheetId
@@ -42,7 +104,7 @@ app.get("/api/service-records-test", async (req, res) => {
     }
 });
 
-app.get("/api/bin-inventory-test", async (req, res) => {
+app.get("/api/bin-inventory-test", requireRole("admin"), async (req, res) => {
     try {
         const sheet = await smartsheetClient.sheets.getSheet({
             id: binInventorySheetId
@@ -63,11 +125,12 @@ app.get("/api/bin-inventory-test", async (req, res) => {
     }
 });
 
-app.use("/data", express.static(
+app.use("/data", requireRole("admin"), express.static(
     path.join(__dirname, "../../data")
 ));
 
-app.get("/api/bins/:id", async (req, res) => {
+// Drivers look up the bin they scanned; admins can too
+app.get("/api/bins/:id", requireRole("driver", "admin"), async (req, res) => {
     try {
         const sheet = await smartsheetClient.sheets.getSheet({
             id: binInventorySheetId
@@ -129,7 +192,8 @@ app.get("/api/bins/:id", async (req, res) => {
     }
 });
 
-app.get("/api/service-records", async (req, res) => {
+// Every record and the whole inventory: admins only
+app.get("/api/service-records", requireRole("admin"), async (req, res) => {
     try {
         const sheet = await smartsheetClient.sheets.getSheet({
             id: serviceRecordSheetId
@@ -167,7 +231,7 @@ app.get("/api/service-records", async (req, res) => {
     }
 });
 
-app.get("/api/bins", async (req, res) => {
+app.get("/api/bins", requireRole("admin"), async (req, res) => {
     try {
         const sheet = await smartsheetClient.sheets.getSheet({
             id: binInventorySheetId
@@ -205,7 +269,8 @@ app.get("/api/bins", async (req, res) => {
     }
 });
 
-app.post("/api/service-records", async (req, res) => {
+// Drivers submit the form; admins can too
+app.post("/api/service-records", requireRole("driver", "admin"), async (req, res) => {
     const record = req.body;
 
     if (!record || typeof record !== "object" || Array.isArray(record)) {
@@ -214,6 +279,9 @@ app.post("/api/service-records", async (req, res) => {
             message: "Invalid form data."
         });
     }
+
+    // The driver is whoever is logged in, not whatever was typed in the form
+    record.driver = req.user.name;
 
     if (typeof record.driver !== "string" || record.driver.trim() === "") {
         return res.status(400).json({

@@ -206,3 +206,13 @@ if (binFromUrl) {
 // Clear custom errors as the driver corrects the fields.
 document.getElementById("driver").addEventListener("input", event => event.target.setCustomValidity(""));
 noteInput.addEventListener("input", () => noteInput.setCustomValidity(""));
+
+// The driver is whoever is logged in (see auth.js): fill in their name and
+// lock the field. The server saves the account's name either way.
+window.Auth?.ready.then(({ user }) => {
+  const driverInput = document.getElementById("driver");
+  const name = user.user_metadata?.full_name || user.email;
+  driverInput.defaultValue = name; // so form.reset() after saving keeps it
+  driverInput.value = name;
+  driverInput.readOnly = true;
+});
